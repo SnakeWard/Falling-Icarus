@@ -1071,7 +1071,7 @@
             },
             pulse_laser: {
                 id:'pulse_laser', name:'Dawn Pulse Laser', short:'PULSE', tag:'SOLAR', color:'#67f8ff', cost:40,
-                desc:'Hyperfast light bolts. Pierces a second target from level 3.',
+                desc:'Accelerating light spears. More penetration at L3 and L6. Four streams at L9.',
                 baseCooldown:.125, baseDamage:9
             },
             swarm: {
@@ -1091,7 +1091,7 @@
                 tag: 'BLAST',
                 color: '#fbbf24',
                 cost: 0,
-                desc: 'Steady rotary autocannon firing explosive micro-shells.',
+                desc: 'Rotary cannon. Faster, harder hits each rank. Blast at L3, armor piercing at L6, four streams at L9.',
                 baseCooldown: 0.19,
                 baseDamage: 12
             },
@@ -1154,7 +1154,7 @@
                 tag: 'SOLAR',
                 color: '#fde047',
                 cost: 0,
-                desc: 'Parallel streams of rhythmic plasma bolts.',
+                desc: 'Accelerating plasma darts. Twin streams become three at L3 and four piercing streams at L6.',
                 baseCooldown: 0.48,
                 baseDamage: 9.5
             },
@@ -2171,18 +2171,42 @@
             return 1+rate*(Math.min(level,6)-1)+rate*.65*Math.max(0,level-6);
         }
 
+        // Stream count follows earned mastery. Velocity and cadence keep climbing after L9.
+        const AUTOMATICS={
+            gatling:{speed:720,streams:1,cone:.52},
+            multi_stream:{speed:620,streams:2,cone:.62},
+            pulse_laser:{speed:1550,streams:1,cone:.68},
+            micro_spread:{speed:550,streams:0,cone:.58}
+        };
+        function gunStats(id,level){
+            const gun=AUTOMATICS[id], ranks=level-1, growth=ranks/(ranks+8);
+            return {speed:gun.speed*(1+growth*(id==='pulse_laser'?.75:1.9)),
+                streams:gun.streams?Math.min(4,gun.streams+Math.floor(level/3)):0,
+                growth,cone:gun.cone};
+        }
+        function nextVolley(cfg,level,remaining,orb=false){
+            const period=cfg.baseCooldown*(orb?1.15:1)*weaponTempo(level,orb);
+            if(!AUTOMATICS[cfg.id])return period;
+            const interval=period/(1.1+1.65*gunStats(cfg.id,level).growth);
+            // Carry partial frames so faster ranks don't round down to the same rate.
+            return interval+Math.max(-interval,remaining);
+        }
+        function rankPerk(id,level){
+            return level%3===0?MILESTONES[id][level/3-1]||'':'';
+        }
+
         const MILESTONES = {
             flak:['Freezing shrapnel','Extended burn'],
-            pulse_laser:['Piercing bolts','Triple penetration'],
+            pulse_laser:['Twin pierce','Triple penetration + 3 streams','Quad fire'],
             swarm:['Faster pursuit','Two extra missiles'],
             crescent:['Wider arc','Extra wave'],
-            gatling:['Blast rounds','Armor piercing'],
+            gatling:['Twin blast','Triple pierce','Quad fire'],
             large_beam:['Freezing beam','Twin beam'],
             shotgun:['Tighter spread','Piercing pellets'],
             missile_barrage:['Accelerated missiles','Cryo warheads'],
             railgun:['Impact blast','Cryo slugs'],
             cherub:['Extra mini salvo','Faster hunters'],
-            multi_stream:['Third stream','Piercing streams'],
+            multi_stream:['Third stream','Quad pierce'],
             micro_spread:['Extra pellet','Piercing fan'],
             mini_homing:['Splash warheads','Cryo missiles'],
             cryo_laser:['Wider beam','Twin beam'],
@@ -3563,7 +3587,7 @@
                     if(this.state==='hangar' && entry.level>prev){
                         const [mount,id]=key.split(':');
                         const name=(PRIMARY_WEAPONS[id]||SECONDARY_WEAPONS[id]).short;
-                        const perk=entry.level===3?MILESTONES[id][0]:entry.level===6?MILESTONES[id][1]:'';
+                        const perk=rankPerk(id,entry.level);
                         (p.trainingNews??=[]).push((mount==='orb'?'Orb ':'')+name+' L'+entry.level+(perk?' • '+perk:''));
                     }
                 }
@@ -3580,7 +3604,7 @@
                 m.xp=Math.min(rankXP(gate+1),m.xp+earned);
                 if(m.level>=gate || m.xp<rankXP(m.level+1)) return;
                 this.syncTraining();
-                const perk=m.level===3?MILESTONES[cfg.id][0]:m.level===6?MILESTONES[cfg.id][1]:'';
+                const perk=rankPerk(cfg.id,m.level);
                 this.addFloatingText(this.player.x,this.player.y-(orb?82:54),
                     (orb?'ORB ':'')+cfg.short+' Lv.'+m.level+(perk?' • '+perk:''),cfg.color);
                 this.sound.playPowerup(!!perk);
@@ -3592,7 +3616,7 @@
                 const pct=next?Math.min(100,100*(xp-floor)/(next-floor)):100;
                 const label=xp>=next?'XP BANKED • DEFEAT ROUND '+this.masteryCap()+' BOSS':Math.floor(xp-floor)+' / '+(next-floor)+' XP';
                 const perks=MILESTONES[id].map((s,i)=>{
-                    const rank=i?6:3;
+                    const rank=(i+1)*3;
                     return '<span style="color:'+(level>=rank?'#6ee7b7':'#aab8cf')+'">'+(level>=rank?'✓ ':'')+'L'+rank+' '+s+'</span>';
                 }).join(' &nbsp; · &nbsp; ');
                 return '<div style="width:100%;font-size:10px;text-align:left;line-height:1.55">'+
@@ -5088,7 +5112,7 @@
                 if (p.primary.cooldown <= 0) {
                     const lvlFactor = weaponPower(p.primary.level,.28);
                     const dmg = priCfg.baseDamage * lvlFactor * dmgMult;
-                    p.primary.cooldown = priCfg.baseCooldown * weaponTempo(p.primary.level);
+                    p.primary.cooldown = nextVolley(priCfg,p.primary.level,p.primary.cooldown);
                     this.firePrimaryWeapon(p.primary.id, p.primary.level, dmg, isOverpowered, target);
                     if(target)this.trainWeapon(priCfg);
                 }
@@ -5099,7 +5123,7 @@
                 if (p.secondary.cooldown <= 0) {
                     const lvlFactor = weaponPower(p.secondary.level,.25);
                     const dmg = secCfg.baseDamage * lvlFactor * dmgMult;
-                    p.secondary.cooldown = secCfg.baseCooldown * weaponTempo(p.secondary.level);
+                    p.secondary.cooldown = nextVolley(secCfg,p.secondary.level,p.secondary.cooldown);
                     this.fireSecondaryOrOrbWeapon(p.secondary.id, p.secondary.level, dmg, isOverpowered, p.x, p.y - 16, target, false);
                     if(target)this.trainWeapon(secCfg);
                 }
@@ -5117,7 +5141,7 @@
                         const level=this.mastery(orb.weaponId,true).level;
                         const heavy=!!PRIMARY_WEAPONS[orb.weaponId];
                         const orbDmg=orbCfg.baseDamage*(heavy?.48:.85)*weaponPower(level,.14)*dmgMult*c.orbMult;
-                        orb.cooldown=orbCfg.baseCooldown*1.15*weaponTempo(level,true);
+                        orb.cooldown=nextVolley(orbCfg,level,orb.cooldown,true);
                         if(heavy) this.firePrimaryWeapon(orb.weaponId,level,orbDmg,isOverpowered,orbTarget,{x:ox,y:oy-4});
                         else this.fireSecondaryOrOrbWeapon(orb.weaponId,level,orbDmg,isOverpowered,ox,oy-4,orbTarget,true);
                         if(orbTarget)this.trainWeapon(orbCfg,true);
@@ -5218,6 +5242,10 @@
                 const hits=[];
                 const test=t=>{
                     if(t.dead || b.hit?.has(t)) return;
+                    if(b.dart && t.guard){
+                        if(this.crossesGuard(b,t,dt))hits.push({t,along:((t.x-x)*dx+(t.y-y)*dy)/len});
+                        return;
+                    }
                     const cross=Math.abs((t.x-x)*dy-(t.y-y)*dx)/len;
                     const along=((t.x-x)*dx+(t.y-y)*dy)/len;
                     const edge=b.span?Math.min(cross,b.span):0;
@@ -5233,20 +5261,47 @@
                     if(!this.boss.group)test(this.boss);
                 }
                 hits.sort((a,b)=>a.along-b.along);
-                for(const {t} of hits){
+                for(const {t,along} of hits){
+                    if(t.dead)continue;
                     if(t.breakable) this.interceptShot(t);
                     else if(t.isHardpoint) this.damageHardpoint(t,b.dmg,b.tag,b.x,b.y,b.cryo);
                     else if(t===this.boss) this.damageBoss(b.dmg,b.tag,b.x,b.y,b.cryo);
                     else this.damageEnemy(t,b.dmg,b.cryo);
                     if(this.bossDeath) return false;
                     if(b.art==='flak'||b.art==='cherub'){ this.igniteField(b); return false; }
-                    this.spawnBurst(b.x,b.y,b.color,4);
+                    const fraction=Math.max(0,Math.min(1,along/len));
+                    const ix=x+dx*fraction,iy=y+dy*fraction;
+                    if(b.splashRadius)this.triggerSplash(ix,iy,b.splashRadius,b.dmg*(t.isHardpoint?.45:t===this.boss?.55:.6),b.color);
+                    else this.spawnBurst(ix,iy,b.color,4);
                     if(!b.pierce) return false;
                     b.pierce--;
                     (b.hit??=new Set()).add(t);
                 }
                 if(b.art==='flak' && b.age>=b.fuse){this.igniteField(b);return false;}
                 return b.x>-36 && b.x<this.width+36 && b.y>-40 && b.y<this.height+40;
+            }
+
+            fireAutomatic(cfg,level,dmg,boost,x,y,aim,orb){
+                const id=cfg.id,gun=gunStats(id,level);
+                const vulcan=id==='gatling',pulse=id==='pulse_laser';
+                const n=gun.streams || 3+(orb?0:Math.min(2,Math.floor(level/2)))+(level>=3?1:0);
+                const center=aim(gun.speed,gun.cone);
+                if(!orb||pulse)this.sound.playShot(id);
+                for(let i=0;i<n;i++){
+                    const lane=i-(n-1)/2;
+                    const off=gun.streams?lane*(orb?6:9):0;
+                    const a=center+(gun.streams?0:lane*.48/(n-1));
+                    this.playerBullets.push({
+                        art:id,dart:true,age:0,life:3,level,mini:orb,boost,
+                        x:x-off*Math.sin(a),y:y+off*Math.cos(a),
+                        vx:Math.cos(a)*gun.speed,vy:Math.sin(a)*gun.speed,
+                        radius:(orb?2.6:3.2)+gun.growth+(boost?.45:0),
+                        tag:cfg.tag,color:boost?'#ffdb50':cfg.color,dmg:dmg*(1+.32*gun.growth),
+                        pierce:(level>=6?1:0)+(pulse&&level>=3?1:0)+(vulcan&&boost?1:0),
+                        splashRadius:vulcan&&level>=3?30:0,
+                        cryo:(vulcan||pulse)&&this.player.computed.cryoInfuse
+                    });
+                }
             }
 
             firePrimaryWeapon(id, level, dmg, overpowered, primaryTarget, mount=null) {
@@ -5268,41 +5323,23 @@
                     this.launchFlock(sx,sy,primaryTarget,count,dmg,color,false,cryoInfuse,level);
                     return;
                 }
-                if(['flak','pulse_laser','crescent'].includes(id)){
+                if(AUTOMATICS[id])return this.fireAutomatic(cfg,level,dmg,overpowered,sx,sy,getLeadAngle,!!mount);
+                if(id==='flak'||id==='crescent'){
                     const wave=id==='crescent', flak=id==='flak';
-                    const speed=wave?625:flak?930:1550;
+                    const speed=wave?625:930;
                     const angle=getLeadAngle(speed,.68);
                     const count=wave?((mount?2:3)+(level>=4?1:0)+(level>=6?1:0)):1;
                     if(!wave)this.sound.playShot(id);
                     for(let i=0;i<count;i++)this.playerBullets.push({
                         art:id,x:sx,y:sy,orbOrigin:!!mount,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),
                         age:-i*.082,life:2.4,radius:wave?3:flak?4:3,tag,color,dmg,level,cryo:cryoInfuse||(flak&&level>=3),
-                        span:wave?15+Math.min(15,level)*2+(level>=3?6:0):0,pierce:wave?3:flak?0:level>=6?2:level>=3?1:0,
+                        span:wave?15+Math.min(15,level)*2+(level>=3?6:0):0,pierce:wave?3:0,
                         fuse:primaryTarget?Math.hypot(primaryTarget.x-sx,primaryTarget.y-sy)/speed:1.4
                     });
                     return;
                 }
 
-                if (id === 'gatling') {
-                    this.sound.playShot('gatling');
-                    const spd = 560;
-                    const baseAngle = getLeadAngle(spd, 0.52);
-                    const jitter = (this.runRng() - 0.5) * 0.07;
-                    const barrels = level >= 4 ? 2 : 1;
-                    for (let i = 0; i < barrels; i++) {
-                        const ox = barrels === 2 ? (i === 0 ? -7 : 7) : ((Math.floor(this.elapsed * 16) % 2 === 0) ? -5 : 5);
-                        this.playerBullets.push({
-                            x: p.x + ox, y: p.y - 18,
-                            vx: Math.cos(baseAngle + jitter) * spd,
-                            vy: Math.sin(baseAngle + jitter) * spd,
-                            radius: overpowered ? 4.5 : 3.8,
-                            dmg, tag, color,
-                            pierce: (overpowered ? 1 : 0)+(level>=6?1:0),
-                            splashRadius: level >= 3 ? 30 : 0,
-                            cryo: cryoInfuse
-                        });
-                    }
-                } else if (id === 'large_beam') {
+                if (id === 'large_beam') {
                     this.sound.playShot('large_beam');
                     const beamAngle = getLeadAngle(2000, 0.45);
                     this.fireBeamRay(p.x, p.y - 20, beamAngle, dmg, tag, color, 16 + Math.min(15,level) * 2, cryoInfuse||level>=3);
@@ -5378,33 +5415,8 @@
                     });
                     return;
                 }
-                if (id === 'multi_stream') {
-                    if (!isOrb) this.sound.playShot('multi_stream');
-                    const spd = 490;
-                    const baseAngle = getLeadAngle(spd, 0.62);
-                    const streams = level>=3?3:2;
-                    for (let i = 0; i < streams; i++) {
-                        const off = (i - (streams - 1) / 2) * (isOrb ? 7 : 12);
-                        this.playerBullets.push({
-                            x: ox + off, y: oy,
-                            vx: Math.cos(baseAngle) * spd, vy: Math.sin(baseAngle) * spd,
-                            radius: isOrb ? 3.2 : 3.8, dmg, tag, color, pierce: level>=6?1:0
-                        });
-                    }
-                } else if (id === 'micro_spread') {
-                    if (!isOrb) this.sound.playShot('micro_spread');
-                    const spd = 420;
-                    const centerAngle = getLeadAngle(spd, 0.58);
-                    const count = 3+(isOrb?0:Math.min(2,Math.floor(level/2)))+(level>=3?1:0);
-                    for (let i = 0; i < count; i++) {
-                        const angle = centerAngle + ((i / (count - 1)) - 0.5) * 0.48;
-                        this.playerBullets.push({
-                            x: ox, y: oy,
-                            vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd,
-                            radius: isOrb ? 3.0 : 3.5, dmg, tag, color, pierce: level>=6?1:0
-                        });
-                    }
-                } else if (id === 'mini_homing') {
+                if(AUTOMATICS[id])return this.fireAutomatic(cfg,level,dmg,overpowered,ox,oy,getLeadAngle,isOrb);
+                if (id === 'mini_homing') {
                     // Stream agile micro-missiles instead of firing a simultaneous wall
                     const count = isOrb ? 1 : (1 + Math.min(5,Math.floor(level / 2)));
                     const orbIdx = isOrb ? Math.max(0, Math.round(ox)) : -1;
@@ -7872,7 +7884,36 @@
             /**
              * Draws a detailed missile with a thin ribbon of smoke and a glowing exhaust flame.
              */
+            drawDart(ctx,b){
+                const growth=(b.level-1)/(b.level+7);
+                const pulse=b.art==='pulse_laser',vulcan=b.art==='gatling';
+                const scale=(b.mini?.78:1)*(b.boost?1.18:1);
+                ctx.save();
+                ctx.translate(b.x,b.y);
+                ctx.rotate(Math.atan2(b.vy,b.vx)+Math.PI/2);
+                ctx.scale(scale*(1+.38*growth),scale*(pulse?1.24:vulcan?1:.84)*(1+growth));
+                // A narrow incandescent spine, faceted jacket and tapering exhaust.
+                const kite=(w,tip,shoulder,tail,color,alpha)=>{
+                    ctx.fillStyle=color;ctx.globalAlpha=alpha;
+                    ctx.beginPath();ctx.moveTo(0,tip);ctx.lineTo(w,shoulder);
+                    ctx.lineTo(0,tail);ctx.lineTo(-w,shoulder);ctx.closePath();ctx.fill();
+                };
+                const hot=b.boost?'#ff8514':vulcan?'#ff661b':pulse?'#258cff':b.art==='multi_stream'?'#ffaf24':'#ff7040';
+                kite(3.6,-8,4,30,hot,.21);
+                kite(1.85,1,6,25,b.color,.55);
+                kite(2.3,-9,3,8,hot,1);
+                kite(1.75,-9,2,5,b.color,1);
+                kite(.86,-7,2,10,'#fffef5',1);
+                if(vulcan){
+                    ctx.fillStyle='#fff1b3';ctx.fillRect(-1.7,4.6,3.4,.85);
+                }else if(pulse){
+                    kite(.44,-12,1,20,'#eaffff',.94);
+                }
+                ctx.restore();
+            }
+
             drawRelic(ctx,b) {
+                if(b.dart)return this.drawDart(ctx,b);
                 if(b.age<0) return;
                 ctx.save();
                 ctx.translate(b.x,b.y);
