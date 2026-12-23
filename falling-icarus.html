@@ -2142,8 +2142,8 @@
         const DIFFICULTIES = {
             mortal:    {name:'Mortal',    label:'Easy', rows:3, dropRate:0.8,      score:.75, hp:.80, fire:.80, damage:.70, color:'#6ee7b7'},
             guardian:  {name:'Guardian',  label:'Normal', rows:4, dropRate:0.7,    score:1,   hp:1,   fire:1,   damage:1,   color:'#67e8f9'},
-            archangel: {name:'Archangel', label:'Hard', rows:5, dropRate:0.6,      score:1.5, hp:1.2, fire:1.2, damage:1.2, color:'#fcd34d'},
-            seraphim:  {name:'Seraphim',  label:'Very Hard', rows:6, dropRate:0.4, score:2.25,hp:1.4, fire:1.4, damage:1.5, color:'#fda4af'}
+            archangel: {name:'Archangel', label:'Hard', rows:5, bossDamageTaken:.5, dropRate:0.6,      score:1.5, hp:1.2, fire:1.2, damage:1.2, color:'#fcd34d'},
+            seraphim:  {name:'Seraphim',  label:'Very Hard', rows:6, bossDamageTaken:.5, dropRate:0.4, score:2.25,hp:1.4, fire:1.4, damage:1.5, color:'#fda4af'}
         };
 
         const ORB_WEAPONS = {
@@ -2200,6 +2200,7 @@
             reaper:  { color:'#2dd4bf', weapon:'scythe',  hp:34, radius:14, delay:1.22 },
             warden:  { color:'#ff9ac8', weapon:'mine',    hp:46, radius:15, delay:1.32 }
         };
+        const GUARD_ANGULAR_SPEED = 5.75; // radians per second
         const FLIGHT = ['heavy','lancer','oracle','drone','seeker','raider','weaver','reaper'];
 
         // Texture baking is independent of combat and loot random streams.
@@ -4193,7 +4194,7 @@
                 if(b!==this.boss || ship.wardActive || ship.dead || b.entering || this.bossDeath)return;
                 const def=ship.archetype;
                 const mult=def.weak.includes(tag)?1.4+this.player.computed.bossWeakBonus:def.resist.includes(tag)?.68:1;
-                ship.hp=Math.max(0,ship.hp-raw*mult);
+                ship.hp=Math.max(0,ship.hp-raw*mult*(this.difficulty.bossDamageTaken ?? 1));
                 ship.hitFlash=.075;
                 ship.corePulse=1;
                 if(cryo)ship.chillTimer=1.2;
@@ -4308,9 +4309,18 @@
                 this.sound.playLaser();
             }
             summonShield(b){
-                if(b.shieldCalled || b.hp<=0 || b.hp>=b.maxHp*.5 ||
+                if(b.shieldWave || b.hp<=0 || b.hp>=b.maxHp*.5 ||
                     !['Archangel','Seraphim'].includes(this.difficulty.name))return;
-                b.shieldCalled=true;
+                const cleared=this.clearedWaves;
+                b.shieldLimit=this.difficulty.name==='Seraphim'
+                    ? (cleared>=20?10:cleared>=15?6:cleared>=10?4:cleared>=5?2:1)
+                    : 1;
+                b.shieldWave=0;
+                this.launchShieldWave(b);
+            }
+
+            launchShieldWave(b){
+                b.shieldWave++;
                 const waves=this.clearedWaves;
                 const count=Math.min(30,Math.max(5,waves,2*waves-10));
                 const guards=b.group?b.hardpoints.filter(h=>h.hp>0 && !h.wardActive):[b];
@@ -4325,7 +4335,16 @@
                         radius:Math.min(13,(anchor.radius+47)*2.8/n),dead:false,chillTimer:0,
                         phase:j*2*Math.PI/n,guard:{boss:b,anchor,x,y,age:-.035*(i%8)}});
                 }
-                this.showToast('ORBITAL SHIELD • '+count+' INBOUND');
+                const progress=b.shieldLimit>1?' '+b.shieldWave+'/'+b.shieldLimit:'';
+                this.showToast('ORBITAL SHIELD'+progress+' • '+count+' INBOUND');
+            }
+
+            crossesGuard(shot,e,dt){
+                // Check the closest approach over this frame in the fighter's moving frame.
+                const x=shot.x-e.x,y=shot.y-e.y;
+                const dx=(shot.vx-e.vx)*dt,dy=(shot.vy-e.vy)*dt;
+                const t=Math.max(0,Math.min(1,(x*dx+y*dy)/(dx*dx+dy*dy||1)));
+                return Math.hypot(x-t*dx,y-t*dy)<shot.radius+e.radius;
             }
 
             updateGuard(e,dt){
@@ -4333,7 +4352,7 @@
                 if(b!==this.boss || g.anchor.dead){e.dead=true;return;}
                 g.age+=dt;
                 if(g.age<0)return;
-                const a=e.phase+g.age*1.15;
+                const a=e.phase+g.age*GUARD_ANGULAR_SPEED;
                 const r=g.anchor.radius+47;
                 const t=Math.min(1,g.age/.78),mix=t*t*(3-2*t);
                 const x=g.x+(g.anchor.x+r*Math.cos(a)-g.x)*mix;
@@ -5591,7 +5610,7 @@
                 let mult = 1;
                 if (b.archetype.weak.includes(tag)) mult = 1.35 + (this.player.computed.bossWeakBonus || 0) * 0.6;
                 else if (b.archetype.resist.includes(tag)) mult = 0.7;
-                hp.hp -= rawDmg * mult;
+                hp.hp -= rawDmg * mult * (this.difficulty.bossDamageTaken ?? 1);
                 hp.hitFlash = 0.1;
                 if (cryo) b.chillTimer = Math.max(b.chillTimer, 0.8);
                 if (this.fxRng() < 0.16) this.addFloatingText(hitX, hitY - 10, 'ARMOR HIT', '#bae6fd');
@@ -5645,7 +5664,7 @@
                     mult *= armorLeft > 0 ? (armorLeft === 2 ? 0.68 : 0.84) : 1.15;
                 }
 
-                const dealt = rawDmg * mult;
+                const dealt = rawDmg * mult * (this.difficulty.bossDamageTaken ?? 1);
                 b.hp -= dealt;
                 this.summonShield(b);
                 b.hitFlash = 0.08;
@@ -6242,7 +6261,7 @@
                     }
                 } else {
                     b.phaseTimer += dt * speedMult;
-                    const orbitMargin=b.shieldCalled?b.radius+63:b.genes?b.radius+50:0;
+                    const orbitMargin=b.shieldWave?b.radius+63:b.genes?b.radius+50:0;
                     const rangeX = Math.max(20, this.width / 2 - Math.max(orbitMargin,b.mega?102:72));
                     const phaseRate = (b.mega ? 0.68 : 0.76) + (b.phase - 1) * (b.mega ? 0.10 : 0.16);
                     b.x = this.width / 2 + Math.sin(b.phaseTimer * phaseRate) * rangeX;
@@ -6662,7 +6681,7 @@
                     if (!consumed) {
                         for (const e of this.enemies) {
                             if (e.dead) continue;
-                            if (Math.hypot(b.x - e.x, b.y - e.y) < b.radius + e.radius) {
+                            if (e.guard ? this.crossesGuard(b,e,dt) : Math.hypot(b.x - e.x, b.y - e.y) < b.radius + e.radius) {
                                 this.damageEnemy(e, b.dmg, b.tag === 'CRYO' || b.cryo);
                                 this.spawnBurst(b.x, b.y, b.color, 4);
                                 if (b.splashRadius) this.triggerSplash(b.x, b.y, b.splashRadius, b.dmg * 0.6, b.color);
@@ -7029,6 +7048,13 @@
                 }
 
                 this.updateEnemies(dt);
+                // Only this boss's shield units count. Patrols and diving escorts are independent.
+                const defender=this.boss;
+                if(defender?.shieldWave && defender.shieldWave<defender.shieldLimit &&
+                    defender.hp>0 && !this.bossDeath &&
+                    !this.enemies.some(e=>!e.dead && e.guard?.boss===defender)){
+                    this.launchShieldWave(defender);
+                }
                 this.updateBoss(dt);
                 this.updateProjectilesAndEffects(dt);
 
@@ -8725,7 +8751,7 @@
                 ctx.save();
                 ctx.translate(e.x, e.y);
                 if(e.guard){
-                    const a=e.phase+e.guard.age*1.15;
+                    const a=e.phase+e.guard.age*GUARD_ANGULAR_SPEED;
                     ctx.strokeStyle='#ffb66c';ctx.lineWidth=1.8;
                     ctx.beginPath();ctx.arc(0,0,e.radius+2,a-1.1,a+1.1);ctx.stroke();
                 }
