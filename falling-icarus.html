@@ -2369,6 +2369,13 @@
                 Object.assign(this,sector(round));
                 const token=++this.job,hash=hashSeed('sky|'+key),rng=mulberry32(hash);
                 this.time=0;this.distance=0;this.images=[];
+                this.swirl=0;
+                const orbit=mulberry32(hash^0x47c95a);
+                this.orbiters=this.theme===1?Array.from({length:540},(_,i)=>{
+                    const radius=1.56+4.6*orbit()**1.25;
+                    return {radius,phase:(i%3)*Math.PI*2/3+radius*1.55+(orbit()-.5)*1.65,
+                        speed:.76/radius**1.36,size:.54+orbit()**3*1.21,light:.24+.51*orbit()};
+                }):[];
                 this.dust=Array.from({length:640},()=>({x:rng(),y:rng(),size:.35+rng()**4*1.45,light:.12+rng()*.51}));
                 this.objects=Array.from({length:54},(_,i)=>{
                     const depth=rng();
@@ -2407,7 +2414,11 @@
                     this.worker.postMessage(args);
                 }catch(_){fallback();}
             }
-            update(dt,warp){
+            update(dt,warp,bossActive=false){
+                if(this.theme===1){
+                    const target=bossActive?1:0;
+                    this.swirl+=(target-this.swirl)*(1-Math.exp(-dt*1.8));
+                }
                 this.time+=dt;
                 this.distance+=dt*(this.reduced?1:1+(warp-1)*.74);
             }
@@ -2443,7 +2454,10 @@
                 ctx.globalAlpha=1;
                 if(this.images.length){
                     if(theme===0)this.planets(ctx,w,h,size,d);
-                    if(theme===1)this.disk(ctx,cx,cy,hole,tilt,d);
+                    if(theme===1){
+                        if(this.swirl>.005)this.starVortex(ctx,cx,cy,hole,tilt,d,warp);
+                        this.disk(ctx,cx,cy,hole,tilt,d);
+                    }
                     if(theme===2)this.nebula(ctx,w,h,t,d);
                     if(theme===3)this.rocks(ctx,w,h,size,d);
                 }
@@ -2480,6 +2494,22 @@
                     c.strokeStyle=i<21?'#e1b795':'#b9a69b';
                     c.lineWidth=Math.max(.6,r*.024);
                     c.beginPath();c.arc(0,0,r*(1.15+i*.023),angle,angle+Math.PI);c.stroke();
+                }
+                c.restore();
+            }
+            starVortex(c,x,y,r,tilt,d,warp){
+                // Project the orbits onto the disk plane, with faster motion near the core.
+                c.save();c.translate(x,y);c.rotate(tilt);c.scale(1,.72);
+                const exposure=this.reduced?0:Math.min(17.5,warp)*.026;
+                for(const p of this.orbiters){
+                    const a=p.phase+d*p.speed,R=r*p.radius;
+                    const px=R*Math.cos(a),py=R*Math.sin(a);
+                    const color=p.radius<2.35?'#ffd1a1':p.size>1.1?'#e0eeff':'#91bded';
+                    c.globalAlpha=this.swirl*p.light;
+                    c.fillStyle=color;c.fillRect(px-p.size/2,py-p.size*.7,p.size,p.size*1.4);
+                    if(p.size<.82||!exposure)continue;
+                    c.globalAlpha*=.5;c.strokeStyle=color;c.lineWidth=p.size*.72;
+                    c.beginPath();c.arc(0,0,R,a-exposure*p.speed,a);c.stroke();
                 }
                 c.restore();
             }
@@ -3980,7 +4010,9 @@
             // ========================================================================
             startRound(roundNum) {
                 this.sky.prepare(this.ladder.seedStr,roundNum);
-                this.sky.time=this.sky.distance=0;
+                this.sky.time=this.sky.distance=this.sky.swirl=0;
+                this.clearedWaves=0;
+                this.wavePending=false;
                 this.round = roundNum;
                 this.syncTraining();
                 const timed = ![20,40].includes(roundNum);
@@ -4045,6 +4077,7 @@
                         peeled++;
                     }
                 }
+                if(peeled)this.wavePending=false;
                 if (peeled) this.showToast('ORBIT WINDOW CLOSED • FORMATION BREAKING');
             }
 
@@ -4052,6 +4085,7 @@
                 this.enemies = [];
                 this.holdingLine = false;
                 this.waveIndex++;
+                this.wavePending=true;
                 const rung = this.currentRung;
                 const timed = ![20,40].includes(this.round);
                 const plan=rung.evolution;
@@ -4165,6 +4199,7 @@
                 if(cryo)ship.chillTimer=1.2;
                 ship.phase=ship.hp>ship.maxHp*.66?1:ship.hp>ship.maxHp*.33?2:3;
                 b.hp=b.hardpoints.reduce((sum,s)=>sum+s.hp,0);
+                this.summonShield(b);
                 if(ship.hp>0)return;
                 ship.dead=true;
                 this.spawnBurst(ship.x,ship.y,def.accent,38);
@@ -4272,6 +4307,41 @@
                 }
                 this.sound.playLaser();
             }
+            summonShield(b){
+                if(b.shieldCalled || b.hp<=0 || b.hp>=b.maxHp*.5 ||
+                    !['Archangel','Seraphim'].includes(this.difficulty.name))return;
+                b.shieldCalled=true;
+                const waves=this.clearedWaves;
+                const count=Math.min(30,Math.max(5,waves,2*waves-10));
+                const guards=b.group?b.hardpoints.filter(h=>h.hp>0 && !h.wardActive):[b];
+                if(!guards.length)guards.push(...b.hardpoints.filter(h=>h.hp>0));
+                for(let i=0;i<count;i++){
+                    const slot=i%guards.length,anchor=guards[slot];
+                    const n=Math.ceil((count-slot)/guards.length),j=Math.floor(i/guards.length);
+                    const type=FLIGHT[(i+this.round)%FLIGHT.length],spec=ALIENS[type];
+                    const hp=this.enemyHealth(spec.hp*this.currentRung.hpScale);
+                    const x=(i%2?this.width+32:-32),y=20+(i*67)%Math.floor(this.height*.43);
+                    this.enemies.push({type,color:spec.color,hp,maxHp:hp,x,y,vx:0,vy:0,
+                        radius:Math.min(13,(anchor.radius+47)*2.8/n),dead:false,chillTimer:0,
+                        phase:j*2*Math.PI/n,guard:{boss:b,anchor,x,y,age:-.035*(i%8)}});
+                }
+                this.showToast('ORBITAL SHIELD • '+count+' INBOUND');
+            }
+
+            updateGuard(e,dt){
+                const g=e.guard,b=g.boss;
+                if(b!==this.boss || g.anchor.dead){e.dead=true;return;}
+                g.age+=dt;
+                if(g.age<0)return;
+                const a=e.phase+g.age*1.15;
+                const r=g.anchor.radius+47;
+                const t=Math.min(1,g.age/.78),mix=t*t*(3-2*t);
+                const x=g.x+(g.anchor.x+r*Math.cos(a)-g.x)*mix;
+                const y=g.y+(g.anchor.y+r*Math.sin(a)-g.y)*mix;
+                e.vx=(x-e.x)/Math.max(dt,.001);e.vy=(y-e.y)/Math.max(dt,.001);
+                e.x=x;e.y=y;
+            }
+
             deployEscortRing(b,count) {
                 const plan=this.currentRung.evolution;
                 const order=plan.order.filter(id=>id!=='lancer');
@@ -4727,7 +4797,7 @@
                     }
                 }
                 if(intercept) return intercept;
-                const escortInterlock = this.boss && this.boss.archetype.id === 'mothership' && this.boss.phase === 3 && this.enemies.some(e => !e.dead);
+                const escortInterlock = this.boss && this.boss.archetype.id === 'mothership' && this.boss.phase === 3 && this.enemies.some(e => !e.dead && !e.guard);
                 if (this.boss && !this.boss.entering && !escortInterlock) {
                     const armor = this.boss.hardpoints.filter(h => !h.dead && !h.wardActive);
                     if (armor.length > 0) {
@@ -5568,7 +5638,7 @@
                         mult *= b.archetype.weak.includes(tag) ? 0.68 : 0.42;
                         if (this.fxRng() < 0.16) this.addFloatingText(hitX, hitY - 24, 'WARD', '#d8b4fe');
                     }
-                    if (b.archetype.id === 'mothership' && b.phase === 3 && this.enemies.some(e => !e.dead)) {
+                    if (b.archetype.id === 'mothership' && b.phase === 3 && this.enemies.some(e => !e.dead && !e.guard)) {
                         mult *= 0.55;
                     }
                 } else {
@@ -5577,6 +5647,7 @@
 
                 const dealt = rawDmg * mult;
                 b.hp -= dealt;
+                this.summonShield(b);
                 b.hitFlash = 0.08;
                 b.corePulse = Math.min(1, b.corePulse + 0.28);
                 if (cryo) b.chillTimer = 1.8;
@@ -5926,7 +5997,7 @@
             }
 
             spawnMegaDrones(b, count = 4) {
-                const available = Math.max(0, 8 - this.enemies.filter(e => !e.dead).length);
+                const available = Math.max(0, 8 - this.enemies.filter(e => !e.dead && !e.guard).length);
                 const actual = Math.min(count, available);
                 for (let i = 0; i < actual; i++) {
                     const x = 42 + (i + 0.5) * (this.width - 84) / actual;
@@ -6095,6 +6166,7 @@
                         continue;
                     }
 
+                    if(e.guard){this.updateGuard(e,dt);continue;}
                     if(e.escort){this.updateEscort(e,dt);continue;}
                     const prevX = e.x;
                     const prevY = e.y;
@@ -6170,7 +6242,7 @@
                     }
                 } else {
                     b.phaseTimer += dt * speedMult;
-                    const orbitMargin=b.genes?b.radius+50:0;
+                    const orbitMargin=b.shieldCalled?b.radius+63:b.genes?b.radius+50:0;
                     const rangeX = Math.max(20, this.width / 2 - Math.max(orbitMargin,b.mega?102:72));
                     const phaseRate = (b.mega ? 0.68 : 0.76) + (b.phase - 1) * (b.mega ? 0.10 : 0.16);
                     b.x = this.width / 2 + Math.sin(b.phaseTimer * phaseRate) * rangeX;
@@ -6446,7 +6518,7 @@
                     }
                 } else if (attack.kind === 'drones') {
                     this.spawnMegaDrones(b, 4);
-                    const escorts = this.enemies.filter(e => !e.dead);
+                    const escorts = this.enemies.filter(e => !e.dead && !e.guard);
                     for (const e of escorts) {
                         const escortAim = Math.atan2(this.player.y - e.y, this.player.x - e.x);
                         for (const spread of [-0.12, 0, 0.12]) {
@@ -6877,7 +6949,7 @@
                 const warpLerp = targetWarp > this.warpMult ? Math.min(1, dt * 6.5) : Math.min(1, dt * 2.4);
                 this.warpMult += (targetWarp - this.warpMult) * warpLerp;
 
-                if(this.state==='playing'||this.state==='cinematic')this.sky.update(dt,this.warpMult);
+                if(this.state==='playing'||this.state==='cinematic')this.sky.update(dt,this.warpMult,!!this.boss);
                 // Scroll multi-layer parallax starfield
                 for (const s of this.stars) {
                     s.y += s.speed * this.warpMult * dt;
@@ -6968,6 +7040,11 @@
                     if (this.runRng() < this.difficulty.dropRate) this.spawnPowerup(36 + this.runRng() * (this.width - 72), -18);
                 }
 
+                // Count each formation once, before the timer can order a withdrawal.
+                if(this.wavePending && !this.boss && this.enemies.every(e=>e.dead)){
+                    this.clearedWaves++;
+                    this.wavePending=false;
+                }
                 // One-minute formation window, then the boss. Round 20 keeps its gauntlet.
                 if ((this.formationActive || this.holdingLine) && ![20,40].includes(this.round) && !this.boss) {
                     this.formationTimeLeft = Math.max(0, this.formationTimeLeft - dt);
@@ -8647,6 +8724,11 @@
             drawEnemy(ctx, e) {
                 ctx.save();
                 ctx.translate(e.x, e.y);
+                if(e.guard){
+                    const a=e.phase+e.guard.age*1.15;
+                    ctx.strokeStyle='#ffb66c';ctx.lineWidth=1.8;
+                    ctx.beginPath();ctx.arc(0,0,e.radius+2,a-1.1,a+1.1);ctx.stroke();
+                }
                 if(e.dive && !e.dive.fired){
                     ctx.save();ctx.strokeStyle=e.color;ctx.globalAlpha=.52;ctx.setLineDash([4,6]);
                     ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(e.dive.x-e.x,e.dive.y-e.y);ctx.stroke();ctx.restore();
