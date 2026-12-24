@@ -2468,10 +2468,14 @@
                     [[10,43,106],[67,112,83],[202,177,129],[68,170,255]],
                     [[122,62,38],[210,154,92],[249,217,172],[253,165,84]],
                     [[36,54,75],[107,146,163],[224,242,244],[94,227,255]],
-                    [[84,30,23],[155,68,41],[243,155,96],[248,103,48]]
+                    [[84,30,23],[155,68,41],[243,155,96],[248,103,48]],
+                    [[14,10,21],[52,41,51],[96,65,56],[255,72,15]], // volcanic
+                    [[5,23,99],[17,145,198],[119,245,246],[63,194,255]], // methane
+                    [[44,9,92],[187,72,156],[241,162,221],[210,118,255]], // violet archipelago
+                    [[101,53,22],[218,143,51],[255,230,157],[255,181,52]] // dunes
                 ];
-                for(let p=0;p<4;p++){
-                    const size=p<2?448:268,off=80*random(),colors=worlds[p];
+                for(let p=0;p<worlds.length;p++){
+                    const size=p<2?448:320,off=80*random(),colors=worlds[p];
                     raster(size,size,(u,v,out,i)=>{
                         const x=u*1.12,y=v*1.12,r=Math.hypot(x,y),z=Math.sqrt(Math.max(0,1-r*r));
                         const sun=-.78*x-.54*y+.06*z;
@@ -2487,7 +2491,7 @@
                         let land=fbm(a+twist,b+twist,7);
                         let cloud=fbm(a*1.6+twist*2,b*2.5+twist*2+39,7);
                         let t=sat((land-.45)*16),s=sat((land-.54)*6),white=sat((cloud-.47)*4.1);
-                        if(p===1){
+                        if(p===1||p===5){
                             const lat=b+.26*twist+.055*Math.sin(a*2.3+b);
                             const storm=Math.hypot((x+.41)*.7,(y-.13)*1.65);
                             t=fbm(a*.35,lat*10+3*twist,5);
@@ -2497,14 +2501,63 @@
                         }
                         if(p===2){t=sat(land*1.4);s=sat(land+.34*(1-Math.abs(noise(a*11,b*11)-.5)*2));white*=.4;}
                         if(p===3){t=land;s=sat(land*2-.55);white*=.12;}
+                        if(p===4){white=0;t=cloud;s=land;}
+                        if(p===6){t=sat((land-.53)*28);s=sat((land-.57)*9);white*=.55;}
+                        if(p===7){t=land;s=sat(.35+twist+.18*Math.sin(b*26+land*38));white*=.07;}
+                        const magma=p===4?sat(1-Math.abs(land-.5)*38)**2*sat(cloud*3-.7):0;
                         white=Math.max(white,sat((Math.abs(y)-.84+twist*.14)*10));
                         const light=.035+1.14*Math.pow(sat(sun+.045),.64);
                         for(let k=0;k<3;k++){
                             const base=colors[0][k]*(1-t)+colors[1][k]*t;
                             const terrain=base*(1-s)+colors[2][k]*s;
-                            out[i+k]=(terrain*(1-white)+white*253)*light+colors[3][k]*haze*shine+4;
+                            out[i+k]=(terrain*(1-white)+white*253)*light+magma*colors[3][k]+colors[3][k]*haze*shine+4;
                         }
                         out[i+3]=255;
+                    });
+                }
+            }else if(theme===7){
+                raster(960,960,(x,y,out,i)=>{
+                    const r=Math.hypot(x,y),a=Math.atan2(y,x)+1.48*Math.log(r+.013);
+                    const u=Math.cos(a),v=Math.sin(a),z=Math.log(r+.01);
+                    const fog=fbm(u*4+z,v*4,7),filament=fbm(u*26+fog*4,v*26+z,5);
+                    const light=sat((r-.047)*42)*(.23+fog**3*4+filament**7*8);
+                    const hot=.5+.5*Math.sin(a*3+fog*3);
+                    out[i]=light*(105-90*hot);out[i+1]=light*(19+99*hot);
+                    out[i+2]=light*202;out[i+3]=255;
+                });
+            }else if(theme>=4){
+                // Wrap the flying terrain and cloud maps along the direction of travel.
+                const fire=theme===4,sea=theme===5;
+                for(let layer=0;layer<2;layer++){
+                    const n=layer?384:768,field=new Float32Array(n*n);
+                    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+                        const x=i/n*9+layer*32,y=j/n*9,blend=smooth(sat(y-8));
+                        const sample=v=>{
+                            const q=fbm(x,v,4);
+                            return fbm(x+q*.91,v+q*.66,8);
+                        };
+                        const h=sample(y);
+                        field[j*n+i]=h+blend*(blend?sample(y-9)-h:0);
+                    }
+                    raster(n,n,(x,y,out,i)=>{
+                        const k=i/4,h=field[k],dx=h-field[Math.max(0,k-1)],dy=h-field[(k+n*n-n)%field.length];
+                        const sun=sat(.54+dx*10+dy*18),ridge=Math.abs(h-.49);
+                        if(layer){
+                            const l=83+sat((h-.44)*3)*105+sun*67;
+                            out[i]=l;out[i+1]=l;out[i+2]=l;out[i+3]=sat((h-.45)*6)*255;
+                        }else if(fire){
+                            const lava=sat(1-ridge*41)**2,rock=(.25+sun)*h;
+                            out[i]=rock*126+lava*405;out[i+1]=rock*66+lava*131;out[i+2]=rock*78+lava*18;
+                        }else if(sea){
+                            const reef=sat((h-.4)*6),land=h>.58;
+                            out[i]=land?58*sun:8+reef**6*172;
+                            out[i+1]=land?116*sun:49+reef*170;
+                            out[i+2]=land?63*sun:105+reef*120;
+                        }else{
+                            const ice=sat(ridge*7+.1)*(.32+sun);
+                            out[i]=ice*169;out[i+1]=47+ice*166;out[i+2]=81+ice*166;
+                        }
+                        if(!layer)out[i+3]=255;
                     });
                 }
             }else if(theme===1){
@@ -2584,6 +2637,8 @@
             ['Amber Shroud',[136,51,25],[255,204,94]]
         ];
         function sector(round){
+            const special={5:'Ember Caldera',10:'Sapphire Atolls',15:'Aurora Glacier',20:'The Fold'}[round];
+            if(special)return {theme:3+round/5,cycle:0,palette:[],name:special};
             const theme=(round-1)%4,cycle=Math.floor((round-1)/4);
             const palette=CLOUD_PALETTES[cycle%CLOUD_PALETTES.length];
             return {theme,cycle,palette,name:['Planetfall','Event Horizon',palette[0],'Shattered Belt'][theme]};
@@ -2662,6 +2717,11 @@
                 const tilt=-.29+.13*Math.sin(t*.17);
                 ctx.save();
                 ctx.fillStyle='#030615';ctx.fillRect(0,0,w,h);
+                if(theme>=4){
+                    if(theme===7)this.wormhole(ctx,w,h,d);
+                    else this.atmosphere(ctx,w,h,d);
+                    ctx.restore();return;
+                }
                 const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,w*1.05);
                 glow.addColorStop(0,['#112b4a','#401829','#251633','#312639'][theme]);
                 glow.addColorStop(1,'#020411');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
@@ -2697,6 +2757,89 @@
                 ctx.restore();
             }
 
+            atmosphere(c,w,h,d){
+                const type=this.theme-4;
+                const [sky,rim,air,sx]=[
+                    ['#601934','#ffac55','#f34b1b',.78],
+                    ['#125997','#dbfaff','#65c7ff',.21],
+                    ['#153453','#92ffe6','#55accd',.68]
+                ][type];
+                const top=.32*h;
+                const skyLight=c.createLinearGradient(0,0,0,top);
+                skyLight.addColorStop(0,'#030719');skyLight.addColorStop(.63,sky);skyLight.addColorStop(1,rim);
+                c.fillStyle=skyLight;c.fillRect(0,0,w,h);
+                for(const p of this.dust){
+                    if(p.y>.25)continue;
+                    c.globalAlpha=p.light*(1-p.y*4);c.fillStyle='#fff';c.fillRect(w*p.x,h*p.y,p.size,p.size);
+                }
+                if(type===2){
+                    for(let i=0;i<w;i+=2){
+                        const x=i/w,y=h*(.18+.04*Math.sin(x*8+d*.03)+.019*Math.sin(x*19-d*.02));
+                        const g=c.createLinearGradient(0,y-h*.16,0,y);
+                        g.addColorStop(0,'#7147ff00');g.addColorStop(.8,'#00ffa9');g.addColorStop(1,'#bcfff100');
+                        c.globalAlpha=.24+.12*Math.sin(i*1.23)+.1*Math.cos(x*33+d*.08);
+                        c.fillStyle=g;c.fillRect(i,0,2,y);
+                    }
+                }
+                c.globalAlpha=1;
+                const sun=c.createRadialGradient(w*sx,top-h*.038,0,w*sx,top-h*.038,h*.22);
+                sun.addColorStop(0,'#fff');sun.addColorStop(.089,'#fffbea');sun.addColorStop(.096,rim);
+                sun.addColorStop(.28,rim+'82');sun.addColorStop(1,rim+'00');
+                c.fillStyle=sun;c.fillRect(0,0,w,h);
+                c.fillStyle='#02091e36';c.fillRect(0,0,w,h);
+                c.beginPath();c.moveTo(0,top+h*.036);c.quadraticCurveTo(w*.5,top-h*.062,w,top+h*.036);
+                c.lineTo(w,h);c.lineTo(0,h);c.closePath();c.clip();
+                // Narrow strips compress the distant surface and expand toward the camera.
+                const surface=this.surface||(this.surface=document.createElement('canvas'));
+                if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h;}
+                const plane=surface.getContext('2d');
+                plane.fillStyle=sky;plane.fillRect(0,0,w,h);
+                this.images.forEach((img,layer)=>{
+                    plane.globalAlpha=layer?[.26,.81,.44][type]:1;
+                    const n=img.width,scroll=d*(layer?.005:.0027);
+                    const depth=q=>.49/(q+.32);
+                    const rows=Math.min(256,Math.ceil(.7*h));
+                    for(let j=0;j<rows;j++){
+                        const q=j/rows,sw=n*(1-.65*q),sy=(1-(depth(q)+scroll)%1)*n;
+                        const sh=n*(depth(q)-depth(q+1/rows)),y=Math.round(h*(.3+.7*q));
+                        const height=Math.round(h*(.3+.7*(j+1)/rows))-y;
+                        const cut=Math.min(sy,sh);
+                        plane.drawImage(img,(n-sw)/2,sy-cut,sw,cut,0,y,w,height*cut/sh);
+                        if(cut<sh)plane.drawImage(img,(n-sw)/2,n-sh+cut,sw,sh-cut,0,y+height*cut/sh,w,height*(1-cut/sh));
+                    }
+                });
+                c.globalAlpha=1;
+                plane.globalAlpha=1;
+                c.drawImage(surface,0,0);
+                const haze=c.createLinearGradient(0,top-h*.015,0,h);
+                haze.addColorStop(0,rim);haze.addColorStop(.11,air+'b0');haze.addColorStop(.39,sky+'48');haze.addColorStop(1,'#02071988');
+                c.fillStyle=haze;c.fillRect(0,0,w,h);
+                c.fillStyle='#03061960';c.fillRect(0,0,w,h);
+            }
+
+            wormhole(c,w,h,d){
+                const x=w*(.5+.1*Math.sin(d*.032)),y=h*(.42+.065*Math.cos(d*.037));
+                const span=1.75*Math.hypot(w,h),r=span*.029;
+                c.translate(x,y);c.rotate(-d*.036);
+                if(this.images.length){
+                    c.globalAlpha=.65;c.drawImage(this.images[0],-span/2,-span/2,span,span);
+                }
+                c.strokeStyle='#baf4ff';
+                for(const p of this.dust){
+                    const z=(p.y+d*(this.reduced?.012:.046))%1;
+                    const radius=r*Math.pow(17,z),angle=p.x*Math.PI*2-4.2*z;
+                    const len=this.reduced?.002:.008+p.light*.021;
+                    c.globalAlpha=p.light*Math.min(1,z*6);c.lineWidth=.3+p.size*z;
+                    c.beginPath();c.moveTo(radius*Math.cos(angle),radius*Math.sin(angle));
+                    c.lineTo(radius*(1+len)*Math.cos(angle-1.48*len),radius*(1+len)*Math.sin(angle-1.48*len));c.stroke();
+                }
+                c.globalAlpha=1;
+                const throat=c.createRadialGradient(0,0,0,0,0,r*2);
+                throat.addColorStop(0,'#010216');throat.addColorStop(.42,'#130946');throat.addColorStop(.48,'#beffff');
+                throat.addColorStop(.53,'#518cff');throat.addColorStop(1,'#6927ff00');
+                c.fillStyle=throat;c.fillRect(-2*r,-2*r,4*r,4*r);
+            }
+
             planets(c,w,h,size,d){
                 const lanes=[
                     [.77,.22,.065,.013],[.36,.78,.038,.021],[.68,.68,.135,.032],
@@ -2706,11 +2849,11 @@
                     const r=size*scale,travel=start+d*rate,pass=Math.floor(travel);
                     const y=(travel-pass)*(h+2.4*r)-1.2*r;
                     const px=w*((pass+this.cycle)%2?1-x:x);
-                    const id=(i===3?0:i===4?1:i+1)+pass+this.cycle;
-                    const image=this.images[id%4];
+                    const id=([5,7,6,0,1][i]+pass+this.cycle*3)%this.images.length;
+                    const image=this.images[id];
                     c.save();c.translate(px,y);
                     c.globalAlpha=i<2?.64:.91;
-                    if(id%4===1){
+                    if(id===1){
                         c.rotate(-.26);
                         this.rings(c,r,Math.PI);
                         c.drawImage(image,-r,-r,2*r,2*r);
@@ -7846,7 +7989,7 @@
                 else {ctx.fillStyle='#030615';ctx.fillRect(0,0,this.width,this.height);}
 
                 // Boss-arrival & boss-combat warp tunnel edge glow
-                if (this.warpMult > 1.8) {
+                if (this.sky.theme!==7 && this.warpMult > 1.8) {
                     const intensity = Math.min(0.36, (this.warpMult - 1.8) * 0.024);
                     const edgeColor = (this.boss && this.boss.archetype) ? this.boss.archetype.color : '#38bdf8';
                     ctx.save();
@@ -7869,7 +8012,7 @@
                 const lineBoost = Math.min(0.58, 0.06 + (this.warpMult - 1) * 0.09);
                 ctx.save();
                 ctx.lineWidth = 1.2;
-                for (const sl of this.speedLines) {
+                if(this.sky.theme!==7) for (const sl of this.speedLines) {
                     const stretch = sl.len * Math.min(4.8, 0.65 + this.warpMult * 0.36);
                     ctx.strokeStyle = this.boss
                         ? `rgba(251, 191, 36, ${Math.min(0.32, sl.alpha * lineBoost * 1.35)})`
