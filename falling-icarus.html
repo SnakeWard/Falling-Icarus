@@ -1150,7 +1150,7 @@
                 tag: 'SCATTER',
                 color: '#fb923c',
                 cost: 0,
-                desc: 'Wide deliberate volley of incandescent solar buckshot.',
+                desc: 'Two staggered rows of solar buckshot. Tighter cone at L3, third row and piercing at L6.',
                 baseCooldown: 0.86,
                 baseDamage: 14
             },
@@ -2410,7 +2410,7 @@
             crescent:['Wider arc','Extra wave'],
             gatling:['Twin blast','Triple pierce','Quad fire'],
             large_beam:['Freezing beam','Twin beam'],
-            shotgun:['Tighter spread','Piercing pellets'],
+            shotgun:['Tighter spread','Third row + pierce'],
             missile_barrage:['Accelerated missiles','Cryo warheads'],
             railgun:['Impact blast','Cryo slugs'],
             cherub:['Extra mini salvo','Faster hunters'],
@@ -5798,6 +5798,10 @@
                 b.age+=dt;
                 if(b.age<0) return true;
                 if(b.age>b.life) return false;
+                if(b.art==='shotgun' && !b.launched){
+                    b.launched=true;
+                    b.x=this.player.x;b.y=this.player.y-19;
+                }
                 if(b.art==='embers'){ this.updateField(b,dt); return true; }
                 if(b.art==='crescent' && !b.launched){
                     b.launched=true; if(!b.orbOrigin){b.x=this.player.x; b.y=this.player.y-19;}
@@ -5831,7 +5835,7 @@
                 const hits=[];
                 const test=t=>{
                     if(t.dead || b.hit?.has(t)) return;
-                    if(b.dart && t.guard){
+                    if((b.dart || b.art==='shotgun') && t.guard){
                         if(this.crossesGuard(b,t,dt))hits.push({t,along:((t.x-x)*dx+(t.y-y)*dy)/len});
                         return;
                     }
@@ -5935,16 +5939,25 @@
                     if(level>=6)this.fireBeamRay(p.x+10,p.y-18,beamAngle,dmg*.48,tag,color,10,true);
                 } else if (id === 'shotgun') {
                     this.sound.playShot('shotgun');
-                    const spd = 440;
-                    const centerAngle = getLeadAngle(spd, 0.46);
-                    const pellets = 5 + Math.min(12,level);
-                    for (let i = 0; i < pellets; i++) {
-                        const angle = centerAngle + ((i / (pellets - 1)) - 0.5) * (level>=3?.46:.62);
-                        this.playerBullets.push({
-                            x: p.x, y: p.y - 16,
-                            vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd,
-                            radius: 4.2, dmg, tag, color, pierce: level>=6?1:0, cryo: cryoInfuse
-                        });
+                    const speed=520+Math.min(12,level-1)*9;
+                    const center=getLeadAngle(speed,.46);
+                    const cone=level>=3?.395:.535;
+                    const rows=level>=6?3:2;
+                    const front=5+Math.min(3,Math.floor(level/4));
+                    // Split the original damage budget across offset arcs. Each row
+                    // fits the gaps in the one before it, with one central shot.
+                    const total=rows*front-rows*(rows-1)/2;
+                    const pelletDamage=dmg*(5+Math.min(12,level))/total;
+                    for(let row=0;row<rows;row++){
+                        const count=front-row;
+                        for(let i=0;i<count;i++){
+                            const angle=center+(i-(count-1)/2)*cone/(front-1);
+                            this.playerBullets.push({
+                                art:'shotgun',row,level,boost:overpowered,age:-row*.067,life:3,
+                                x:sx,y:sy,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),
+                                radius:4.2,dmg:pelletDamage,tag,color,pierce:level>=6?1:0,cryo:cryoInfuse
+                            });
+                        }
                     }
                 } else if (id === 'missile_barrage') {
                     // Queue a staggered stream of heavy missiles alternating wing pods
@@ -8630,7 +8643,29 @@
                 ctx.restore();
             }
 
+            drawSunburst(ctx,b){
+                ctx.save();ctx.translate(b.x,b.y);
+                ctx.rotate(Math.atan2(b.vy,b.vx)+Math.PI/2);
+                const scale=(b.boost?1.17:1)*(1+.016*Math.min(b.level-1,12));
+                ctx.scale(scale,scale);
+                const tint=b.boost?'#fff575':['#ff9946','#ffcf67','#fff0ad'][b.row];
+                const trail=ctx.createLinearGradient(0,-3,0,18);
+                trail.addColorStop(0,tint);trail.addColorStop(1,'#ff5b1100');
+                ctx.fillStyle=trail;ctx.beginPath();ctx.moveTo(-3,0);
+                ctx.lineTo(0,18);ctx.lineTo(3,0);ctx.fill();
+                ctx.shadowColor=tint;ctx.shadowBlur=6;ctx.fillStyle=tint;
+                ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(4,0);ctx.lineTo(0,6);ctx.lineTo(-4,0);ctx.fill();
+                ctx.shadowBlur=0;ctx.fillStyle='#fffff0';ctx.beginPath();
+                ctx.ellipse(0,-1,1.75,3.6,0,0,Math.PI*2);ctx.fill();
+                if(b.level>=6){ctx.fillStyle=tint;ctx.fillRect(-5,-1,10,1);}
+                ctx.restore();
+            }
+
             drawRelic(ctx,b) {
+                if(b.art==='shotgun'){
+                    if(b.age>=0)this.drawSunburst(ctx,b);
+                    return;
+                }
                 if(b.dart)return this.drawDart(ctx,b);
                 if(b.age<0) return;
                 ctx.save();
