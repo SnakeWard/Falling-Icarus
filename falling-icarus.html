@@ -1427,6 +1427,11 @@
             'Three cathedral nozzles. +22% agility and +10% firing speed at the cost of 10 hull.',
             {speedMult:.22,fireRateMult:.1,maxHp:-10});
 
+        const BAY_NAMES={
+            aurelius:'Solar trident',daedalus:'Ricochet blades',talos:'Siege shell',
+            chimera:'Split seed',helios:'Needle salvo',maw:'Twin hunters',
+            cathedral:'Mine choir',seraph:'Ribbon crossfire',mothership:'Shard nova'
+        };
         const BOSS_ARCHETYPES = [
             {
                 id: 'aurelius',
@@ -4505,6 +4510,8 @@
                         attackTimer:1.25+index*.96,warning:0
                     };
                 });
+                for(const ship of b.hardpoints)this.attachBays(ship);
+                b.targets=b.hardpoints.flatMap(ship=>[...ship.hardpoints,ship]);
                 b.maxHp=b.hp=b.hardpoints.reduce((total,s)=>total+s.hp,0);
                 this.dom.bossName.textContent=(stage+1)+'/3 • '+group.name.toUpperCase();
                 this.dom.bossLore.textContent=finale?'Destroy both orbiting guardians to breach the ward.':'Destroy both ships. Watch the crossing escorts.';
@@ -4528,6 +4535,7 @@
                 b.hp=b.hardpoints.reduce((sum,s)=>sum+s.hp,0);
                 this.summonShield(b);
                 if(ship.hp>0)return;
+                for(const h of ship.hardpoints)h.dead=true;
                 ship.dead=true;
                 this.spawnBurst(ship.x,ship.y,def.accent,38);
                 this.spawnShockwave(ship.x,ship.y,def.color,85,.48);
@@ -4577,6 +4585,7 @@
                     ship.corePulse=Math.max(0,ship.corePulse-dt*2);
                     ship.chillTimer=Math.max(0,ship.chillTimer-dt);
                     ship.phaseTimer+=dt;
+                    this.updateBays(ship,dt,b.entering);
                     if(b.entering)continue;
                     if(ship.warning>0){
                         ship.warning=Math.max(0,ship.warning-dt);
@@ -4634,6 +4643,167 @@
                 }
                 this.sound.playLaser();
             }
+            attachBays(b){
+                // Capital ships move inside a group. Their turrets are independent
+                // targets and must never count toward combined fleet health.
+                if(b.capital){
+                    const hp=this.enemyHealth(90+this.round*6);
+                    b.hardpoints=Array.from({length:2},(_,index)=>({
+                        isHardpoint:true,parent:this.boss,carrier:b,index,dead:false,
+                        x:b.x,y:b.y,vx:0,vy:0,hp,maxHp:hp,radius:10,hitFlash:0
+                    }));
+                }
+                b.bays={time:0,cycle:0,cursor:0,timer:.28+(b.index||0)*.65,
+                    name:BAY_NAMES[b.archetype.id],phase:0};
+                for(const h of b.hardpoints){
+                    h.angle=Math.PI+2*Math.PI*h.index/b.hardpoints.length;
+                    h.angle+=(Object.keys(BAY_NAMES).indexOf(b.archetype.id)%5)*.44;
+                    h.arm=b.radius*.84;
+                    h.charge=0;
+                }
+            }
+
+            updateBays(b,dt,entering){
+                const rig=b.bays;
+                if(!rig)return;
+                const phase=b.phase,compact=b.capital;
+                const active=!entering && !b.wardActive && !(b.transitionTimer>0);
+                if(!entering)rig.time+=dt*(b.chillTimer>0?.65:1);
+                if(rig.phase!==phase){
+                    rig.phase=phase;
+                    for(const h of b.hardpoints)h.charge=0;
+                    rig.timer=Math.min(.5,rig.timer);
+                }
+                const count=b.hardpoints.length;
+                const extension=Math.min(1,rig.time/1.05);
+                const open=extension*extension*(3-2*extension);
+                const live=b.hardpoints.filter(h=>!h.dead);
+                if(!live.length)return;
+                if(active && (rig.timer-=dt*this.difficulty.fire)<=0){
+                    const h=live[rig.cursor++%live.length];
+                    h.charge=.68;
+                    // Advance the launch slot after every third salvo, including six-bay ships.
+                    h.launch=rig.cycle++%3===0;
+                    if(h.launch && live.length%3===0 && (live.length===3 || rig.cycle%6===1))rig.cursor++;
+                    // The opening pair introduces both functions before the player strips the armor.
+                    if(rig.cycle===1 && !compact && live.length>1){
+                        const twin=live[Math.floor(live.length/2)];
+                        if(twin!==h){
+                            twin.charge=.92;twin.launch=false;
+                            twin.mark={x:this.player.x,y:this.player.y};
+                        }
+                    }
+                    h.mark={x:this.player.x,y:this.player.y};
+                    for(const bay of live)if(bay.charge>0)bay.windup=bay.charge;
+                    rig.timer=(compact?3.35:2.45)*Math.max(.64,1-.09*(phase-1))*count/live.length;
+                }
+                for(const h of live){
+                    const lane=h.index%2?1:-1,t=rig.time;
+                    if(compact)h.hitFlash=Math.max(0,h.hitFlash-dt);
+                    // A winding ring, reversed ellipse, radial zigzag, opposing
+                    // gears, then a pulsing crown. Integrate angles across changes.
+                    const spin=phase===1?.74:phase===2?-1.06:phase===3?1.32:phase===4?lane*1.46:-1.8;
+                    h.angle+=dt*open*spin*(compact && b.index%2?-1:1)*(b.chillTimer>0?.55:1);
+                    const a=h.angle;
+                    const reach=compact?30:65;
+                    const travel=phase===2?-.32*Math.sin(a)**2:
+                        phase===3?.25*(2/Math.PI)*Math.asin(Math.sin(4*t+h.index*Math.PI)):
+                        phase===4?.29*lane:phase===5?.30*Math.sin(t*5+2*a):0;
+                    const desired=b.radius*.84+open*(b.radius*.16+reach*(1+travel));
+                    h.arm+=(desired-h.arm)*Math.min(1,dt*7);
+                    const ox=h.x,oy=h.y;
+                    h.x=Math.max(17,Math.min(this.width-17,b.x+Math.cos(a)*h.arm));
+                    h.y=Math.min(this.height-82,b.y+Math.sin(a)*h.arm);
+                    h.offsetX=h.x-b.x;h.offsetY=h.y-b.y;
+                    h.vx=(h.x-ox)/dt;h.vy=(h.y-oy)/dt;
+                    if(!active){h.charge=0;continue;}
+                    if(h.charge>0){
+                        h.charge=Math.max(0,h.charge-dt);
+                        if(!h.charge){
+                            if(h.launch)this.launchDiver(b,h);
+                            else this.fireBay(b,h);
+                            this.spawnBurst(h.x,h.y,b.archetype.accent,5);
+                        }
+                    }
+                }
+            }
+
+            fireBay(b,h){
+                const speed=155+Math.min(160,this.round*5)+b.phase*10;
+                const aim=Math.atan2(h.mark.y-h.y,h.mark.x-h.x);
+                const shot=(a,kind,factor=1,breakable=false,r=4.5)=>{
+                    this.spawnEnemyBullet({x:h.x,y:h.y,vx:Math.cos(a)*speed*factor,vy:Math.sin(a)*speed*factor,
+                        radius:r,color:b.archetype.accent,kind,alien:true,breakable,dmg:10+this.round});
+                };
+                const down=Math.PI/2;
+                switch(b.archetype.id){
+                    case 'aurelius':
+                        for(const delta of [-.28,0,.28])shot(aim+delta,'fork');
+                        break;
+                    case 'daedalus':
+                        for(const side of [-1,1])shot(down+side*.89,'scythe',.92);
+                        break;
+                    case 'talos':
+                        shot(aim,'shell',.58,true,8);
+                        break;
+                    case 'chimera':
+                        shot(aim,'seed',.78,true,7);
+                        break;
+                    case 'helios':
+                        for(const v of [.84,1.12,1.4])shot(aim,'needle',v);
+                        break;
+                    case 'maw':
+                        for(const side of [-1,1])shot(down+side*.46,'hound',.68,true,6);
+                        break;
+                    case 'cathedral':
+                        for(const side of [-1,0,1])shot(down+side*.38,'mine',.64,true,7);
+                        break;
+                    case 'seraph':
+                        for(const side of [-1,1])shot(down,'ribbon',side<0?.72:1.12);
+                        shot(aim,'pulse',1.1);
+                        break;
+                    case 'mothership':
+                        for(let i=0;i<8;i++)shot(h.angle+i*Math.PI/4,'shard',.78);
+                        this.launchDiver(b,h);
+                        break;
+                }
+            }
+
+            launchDiver(b,h){
+                const limit=this.difficulty.rows-1;
+                if(this.enemies.filter(e=>e.diver&&!e.dead).length>=limit)return;
+                const hp=this.enemyHealth(22+this.round*4);
+                this.enemies.push({type:'darkDiver',diver:true,x:h.x,y:h.y,
+                    angle:Math.atan2(this.player.y-h.y,this.player.x-h.x),
+                    vx:0,vy:0,age:0,phase:0,hp,maxHp:hp,dead:false,chillTimer:0,
+                    fireIn:.36,radius:11,color:'#ff527d'});
+            }
+
+            updateDiver(e,dt,pace){
+                const p=this.player;
+                e.age+=dt;e.phase+=dt*9;
+                const aim=Math.atan2(p.y-e.y,p.x-e.x);
+                const turn=dt*pace*(e.age<3?3.4:1.3);
+                const delta=Math.atan2(Math.sin(aim-e.angle),Math.cos(aim-e.angle));
+                e.angle+=Math.max(-turn,Math.min(turn,delta));
+                const speed=(86+Math.min(1,e.age/1.35)*(106+13*(this.difficulty.rows-3)+Math.min(55,this.round*2)))*pace;
+                e.vx=Math.cos(e.angle)*speed;e.vy=Math.sin(e.angle)*speed;
+                e.x+=dt*e.vx;e.y+=dt*e.vy;
+                const distance=Math.hypot(p.x-e.x,p.y-e.y);
+                if(distance<=e.radius+p.radius){
+                    e.dead=true;
+                    this.spawnShockwave(e.x,e.y,e.color,48,.32);
+                    this.spawnBurst(e.x,e.y,e.color,16);
+                    this.damagePlayer(23+this.round);
+                }else if(e.age>6 || e.y>this.height+24 || e.x< -24 || e.x>this.width+24){
+                    e.dead=true;
+                }else if((e.fireIn-=dt*pace)<=0 && distance>95){
+                    e.fireIn=.92;
+                    this.spawnEnemyBullet({x:e.x,y:e.y,vx:Math.cos(aim)*295,vy:Math.sin(aim)*295,
+                        dmg:7+this.round,radius:4,color:e.color,alien:true,kind:'fork'});
+                }
+            }
+
             summonShield(b){
                 if(b.shieldWave || b.hp<=0 || b.hp>=b.maxHp*.5 ||
                     !['Archangel','Seraphim'].includes(this.difficulty.name))return;
@@ -4659,7 +4829,7 @@
                     const x=(i%2?this.width+32:-32),y=20+(i*67)%Math.floor(this.height*.43);
                     this.enemies.push({type,color:spec.color,hp,maxHp:hp,x,y,vx:0,vy:0,
                         radius:Math.min(13,(anchor.radius+47)*2.8/n),dead:false,chillTimer:0,
-                        phase:j*2*Math.PI/n,guard:{boss:b,anchor,x,y,age:-.035*(i%8)}});
+                        phase:j*2*Math.PI/n,guard:{boss:b,anchor,x,y,age:-.035*(i%8),lane:j%2?1:-1,angle:j*2*Math.PI/n,r:anchor.radius+47}});
                 }
                 const progress=b.shieldLimit>1?' '+b.shieldWave+'/'+b.shieldLimit:'';
                 this.showToast('ORBITAL SHIELD'+progress+' • '+count+' INBOUND');
@@ -4678,11 +4848,21 @@
                 if(b!==this.boss || g.anchor.dead){e.dead=true;return;}
                 g.age+=dt;
                 if(g.age<0)return;
-                const a=e.phase+g.age*GUARD_ANGULAR_SPEED;
-                const r=g.anchor.radius+47;
+                const phase=g.anchor.phase;
+                // Keep each surviving guard in its slot as the defense changes.
+                const rate=phase===2?-1:phase===3?g.lane:phase===4?-1.12:g.lane*1.18;
+                g.angle+=dt*GUARD_ANGULAR_SPEED*rate;
+                const a=g.angle;
+                const shift=phase===2?10*Math.sin(2*a):phase===3?g.lane*17:
+                    phase===4?20*(2/Math.PI)*Math.asin(Math.sin(3*a)):g.lane*17+12*Math.cos(g.age*5);
+                g.r+=(g.anchor.radius+47+shift-g.r)*Math.min(1,dt*8);
+                const r=g.r;
                 const t=Math.min(1,g.age/.78),mix=t*t*(3-2*t);
+                // Figure eight in phase two, then two separated counter-rotating rings.
+                g.cross=(g.cross||0)+((phase===2?1:0)-(g.cross||0))*Math.min(1,dt*6);
                 const x=g.x+(g.anchor.x+r*Math.cos(a)-g.x)*mix;
-                const y=g.y+(g.anchor.y+r*Math.sin(a)-g.y)*mix;
+                const vertical=(1-g.cross)*Math.sin(a)+g.cross*(.74*Math.sin(2*a)+.28);
+                const y=g.y+(g.anchor.y+r*vertical-g.y)*mix;
                 e.vx=(x-e.x)/Math.max(dt,.001);e.vy=(y-e.y)/Math.max(dt,.001);
                 e.x=x;e.y=y;
             }
@@ -4711,7 +4891,9 @@
                     return {x:b.x+u*cos-v*sin,y:b.y+u*sin+v*cos};
                 }
                 const r=b.radius+34;
-                return {x:b.x+r*Math.cos(a),y:b.y+.8*r*Math.sin(a)};
+                if(b.phase===2)return {x:b.x+1.15*r*Math.sin(a),y:b.y+.8*r*Math.sin(2*a)};
+                const reach=r+(b.phase>=3?16*(2/Math.PI)*Math.asin(Math.sin(4*a)):0);
+                return {x:b.x+reach*Math.cos(a),y:b.y+.8*reach*Math.sin(a)};
             }
 
             updateEscort(e,dt) {
@@ -4920,6 +5102,8 @@
                         index
                     }))
                 };
+                this.attachBays(this.boss);
+                this.boss.targets=this.boss.hardpoints;
                 for (const hp of this.boss.hardpoints) hp.parent = this.boss;
 
                 const inGauntlet = this.gauntlet && Number.isInteger(this.boss.gauntletStage);
@@ -4937,7 +5121,7 @@
                 this.announceBoss(
                     mega ? (this.gauntlet ? `MEGA GAUNTLET ${this.boss.gauntletStage + 1}/${this.gauntlet.sequence.length}` : 'MEGA HOSTILE SIGNATURE') : 'HOSTILE SIGNATURE',
                     archetype.name,
-                    mega ? `${archetype.phases[0].defense} • ${hardpointCount} DESTRUCTIBLE HARDPOINTS` : 'SHATTER SIDE HARDPOINTS • EXPOSE THE CORE',
+                    mega ? `${archetype.phases[0].defense} • ${hardpointCount} CHAIN HANGARS` : 'BREAK HANGARS • STOP DARK DIVERS',
                     archetype.color
                 );
                 this.showToast(`${mega ? 'MEGA BOSS' : 'BOSS'} APPROACHING: ${archetype.name}`);
@@ -4969,7 +5153,7 @@
                     ? 'WARD ACTIVE'
                     : (armorLeft > 0 ? `ARMOR ${armorLeft}/${armorTotal}` : 'CORE EXPOSED');
                 this.dom.bossArmor.style.color = b.wardActive ? '#d8b4fe' : (armorLeft > 0 ? '#67e8f9' : '#4ade80');
-                this.dom.bossDefense.textContent = b.mega ? b.defenseMode : 'NEXT PROTOCOL';
+                this.dom.bossDefense.textContent = b.mega ? b.defenseMode : armorLeft ? b.bays.name.toUpperCase() : 'BAYS OFFLINE';
                 this.dom.bossDefense.style.color = b.wardActive ? '#d8b4fe' : (b.mega ? b.archetype.accent : '#64748b');
                 this.dom.bossPhaseBadge.textContent = `PHASE ${b.phase}/${b.maxPhase || 3}`;
                 this.dom.bossAttack.textContent = b.pendingAttack
@@ -5142,9 +5326,11 @@
                     }
                 }
                 if(intercept) return intercept;
-                const escortInterlock = this.boss && this.boss.archetype.id === 'mothership' && this.boss.phase === 3 && this.enemies.some(e => !e.dead && !e.guard);
+                const diver=this.enemies.find(e=>e.diver && !e.dead && e.y<fromY && Math.hypot(fromX-e.x,fromY-e.y)<220);
+                if(diver)return diver;
+                const escortInterlock = this.boss && this.boss.archetype.id === 'mothership' && this.boss.phase === 3 && this.enemies.some(e => !e.dead && !e.guard && !e.diver);
                 if (this.boss && !this.boss.entering && !escortInterlock) {
-                    const armor = this.boss.hardpoints.filter(h => !h.dead && !h.wardActive);
+                    const armor = this.boss.targets.filter(h => !h.dead && !h.wardActive);
                     if (armor.length > 0) {
                         armor.sort((a, b) => Math.hypot(a.x - fromX, a.y - fromY) - Math.hypot(b.x - fromX, b.y - fromY));
                         return armor[0];
@@ -5205,6 +5391,13 @@
                 }
 
                 for(const e of this.enemies){
+                    if(e.diver && !e.dead){
+                        const time=(p.y-e.y)/Math.max(1,e.vy);
+                        if(time>=0 && time<.82){
+                            const overlap=p.radius+e.radius+c.safetyMargin-Math.abs(candidateX-e.x-e.vx*time);
+                            if(overlap>0){score-=overlap*44*(1-time);immediateThreat=true;}
+                        }
+                    }
                     if(!e.charging || e.dead || e.retreating) continue;
                     const overlap=p.radius+c.safetyMargin+5-Math.abs(candidateX-e.x);
                     if(overlap>0){score-=overlap*40; immediateThreat=true;}
@@ -5460,7 +5653,7 @@
                 };
                 for(const e of this.enemies) consider(e);
                 if(this.boss && !this.boss.entering && this.boss.hp>0){
-                    for(const hp of this.boss.hardpoints) if(!hp.wardActive)consider(hp);
+                    for(const hp of this.boss.targets) if(!hp.wardActive)consider(hp);
                     if(!this.boss.group)consider(this.boss);
                 }
                 return best;
@@ -5501,7 +5694,7 @@
                 for(const e of this.enemies) if(!e.dead && inside(e)) this.damageEnemy(e,dmg,b.cryo);
                 const boss=this.boss;
                 if(boss && !boss.entering){
-                    for(const hp of boss.hardpoints) if(!hp.dead && inside(hp)) this.damageHardpoint(hp,dmg,b.tag,b.x,b.y,b.cryo);
+                    for(const hp of boss.targets) if(!hp.dead && inside(hp)) this.damageHardpoint(hp,dmg,b.tag,b.x,b.y,b.cryo);
                     if(!boss.group && inside(boss)) this.damageBoss(dmg,b.tag,b.x,b.y,b.cryo);
                 }
             }
@@ -5559,7 +5752,7 @@
                 for(const shot of this.enemyBullets) if(shot.breakable) test(shot);
                 for(const e of this.enemies) test(e);
                 if(this.boss && !this.boss.entering){
-                    for(const hp of this.boss.hardpoints) test(hp);
+                    for(const hp of this.boss.targets) test(hp);
                     if(!this.boss.group)test(this.boss);
                 }
                 hits.sort((a,b)=>a.along-b.along);
@@ -5829,7 +6022,7 @@
 
                 this.clearShots(hitsRay);
                 if (this.boss && !this.boss.entering) {
-                    for (const hp of this.boss.hardpoints) {
+                    for (const hp of this.boss.targets) {
                         if (!hp.dead && hitsRay(hp.x, hp.y, hp.radius)) {
                             this.damageHardpoint(hp, dmg, tag, hp.x, hp.y, cryo);
                             this.spawnBurst(hp.x, hp.y, color, 6);
@@ -5854,6 +6047,9 @@
                 for(const shot of this.enemyBullets) {
                     if(shot.breakable) targets.push({ref:shot, intercept:true});
                 }
+                if(this.boss && !this.boss.entering){
+                    for(const bay of this.boss.targets)if(!bay.dead&&!bay.capital)targets.push({ref:bay,bay:true});
+                }
                 if(this.boss?.group && !this.boss.entering){
                     for(const ship of this.boss.hardpoints) if(!ship.dead && !ship.wardActive)targets.push({ref:ship,capital:true});
                 }else if (this.boss && !this.boss.entering) targets.push({ ref: this.boss, isBoss: true });
@@ -5875,6 +6071,7 @@
                         color, life: 0.18
                     });
                     if(t.intercept) this.interceptShot(t.ref);
+                    else if(t.bay)this.damageHardpoint(t.ref,dmg*(full||i===0?1:.72),'ARC',t.ref.x,t.ref.y);
                     else if(t.capital)this.damageCapital(t.ref,dmg*(full||i===0?1:.72),'ARC',false);
                     else if (t.isBoss) {
                         this.damageBoss(dmg * (full || i === 0 ? 1 : 0.72), 'ARC', t.ref.x, t.ref.y);
@@ -5919,8 +6116,8 @@
 
             damageHardpoint(hp, rawDmg, tag, hitX, hitY, cryo = false) {
                 if(hp?.capital){this.damageCapital(hp,rawDmg,tag,cryo);return;}
-                const b = this.boss;
-                if (!b || !hp || hp.dead || b.entering || b.transitionTimer > 0) return;
+                const b = hp?.carrier || this.boss;
+                if (!b || !hp || hp.dead || hp.parent!==this.boss || this.boss.entering || b.transitionTimer > 0 || this.bossDeath) return;
                 let mult = 1;
                 if (b.archetype.weak.includes(tag)) mult = 1.35 + (this.player.computed.bossWeakBonus || 0) * 0.6;
                 else if (b.archetype.resist.includes(tag)) mult = 0.7;
@@ -5941,7 +6138,7 @@
                     this.screenFlashColor = b.archetype.accent;
                     this.sound.playExplosion(2 * hp.x / this.width - 1, 1.5);
                     const remaining = b.hardpoints.filter(h => !h.dead).length;
-                    this.showToast(remaining ? 'HARDPOINT SHATTERED • ARMOR WEAKENED' : `ARMOR BROKEN • CORE DAMAGE +${b.mega ? 22 : 15}%`);
+                    this.showToast(hp.carrier?'HANGAR DESTROYED':remaining ? 'HARDPOINT SHATTERED • ARMOR WEAKENED' : `ARMOR BROKEN • CORE DAMAGE +${b.mega ? 22 : 15}%`);
                     this.addFloatingText(hp.x, hp.y - 14, remaining ? 'HARDPOINT DOWN' : 'CORE EXPOSED', '#4ade80');
                 }
                 this.updateBossHUD();
@@ -5971,7 +6168,7 @@
                         mult *= b.archetype.weak.includes(tag) ? 0.68 : 0.42;
                         if (this.fxRng() < 0.16) this.addFloatingText(hitX, hitY - 24, 'WARD', '#d8b4fe');
                     }
-                    if (b.archetype.id === 'mothership' && b.phase === 3 && this.enemies.some(e => !e.dead && !e.guard)) {
+                    if (b.archetype.id === 'mothership' && b.phase === 3 && this.enemies.some(e => !e.dead && !e.guard && !e.diver)) {
                         mult *= 0.55;
                     }
                 } else {
@@ -6329,7 +6526,7 @@
             }
 
             spawnMegaDrones(b, count = 4) {
-                const available = Math.max(0, 8 - this.enemies.filter(e => !e.dead && !e.guard).length);
+                const available = Math.max(0, 8 - this.enemies.filter(e => !e.dead && !e.guard && !e.diver).length);
                 const actual = Math.min(count, available);
                 for (let i = 0; i < actual; i++) {
                     const x = 42 + (i + 0.5) * (this.width - 84) / actual;
@@ -6499,6 +6696,7 @@
                         continue;
                     }
 
+                    if(e.diver){this.updateDiver(e,dt,speedMult);continue;}
                     if(e.guard){this.updateGuard(e,dt);continue;}
                     if(e.escort){this.updateEscort(e,dt);continue;}
                     const prevX = e.x;
@@ -6575,15 +6773,16 @@
                         if(b.genes){
                             this.deployEscortRing(b,b.mega?7:4);
                             this.showToast('EVOLVED • '+mutationNames[b.genes.weapon]+' • ORBITAL ESCORTS');
-                        }else this.showToast(b.mega ? `${b.hardpoints.length} HARDPOINTS • ${b.defenseMode}` : 'TARGET SIDE HARDPOINTS TO BREAK BOSS ARMOR');
+                        }else this.showToast(b.mega ? `${b.hardpoints.length} HANGARS • ${b.defenseMode}` : 'BREAK CHAIN HANGARS • STOP DARK DIVERS');
                     }
                 } else {
                     b.phaseTimer += dt * speedMult;
-                    const orbitMargin=b.shieldWave?b.radius+63:b.genes?b.radius+50:0;
-                    const rangeX = Math.max(20, this.width / 2 - Math.max(orbitMargin,b.mega?102:72));
+                    const orbitMargin=b.hardpoints.some(h=>!h.dead)?b.radius+83:b.shieldWave?b.radius+63:b.genes?b.radius+50:0;
+                    const rangeX = Math.max(0, this.width / 2 - Math.max(orbitMargin,b.mega?102:72));
                     const phaseRate = (b.mega ? 0.68 : 0.76) + (b.phase - 1) * (b.mega ? 0.10 : 0.16);
-                    b.x = this.width / 2 + Math.sin(b.phaseTimer * phaseRate) * rangeX;
-                    if (b.phase >= 2) b.x += Math.sin(b.phaseTimer * 1.73) * (b.mega ? 7 : 10);
+                    const desiredX=this.width/2+Math.sin(b.phaseTimer*phaseRate)*rangeX;
+                    b.x+=(desiredX-b.x)*Math.min(1,dt*7);
+                    if (b.phase >= 2) b.x += Math.sin(b.phaseTimer * 1.73) * (b.mega ? 7 : 10)*Math.min(1,dt*7);
                     const margin = Math.min(this.width/2,Math.max(orbitMargin,b.mega ? Math.min(88,b.radius+8) : 62));
                     b.x = Math.max(margin, Math.min(this.width - margin, b.x));
                     b.y = b.targetY + Math.sin(b.phaseTimer * 1.42) * (b.phase >= 3 ? (b.mega ? 14 : 18) : 12);
@@ -6620,14 +6819,7 @@
 
                 b.vx = (b.x - prevX) / Math.max(dt, 0.001);
                 b.vy = (b.y - prevY) / Math.max(dt, 0.001);
-                for (const hp of b.hardpoints) {
-                    const oldX = hp.x;
-                    const oldY = hp.y;
-                    hp.x = b.x + hp.offsetX;
-                    hp.y = b.y + hp.offsetY + Math.sin(this.elapsed * 3 + hp.side) * 3;
-                    hp.vx = (hp.x - oldX) / Math.max(dt, 0.001);
-                    hp.vy = (hp.y - oldY) / Math.max(dt, 0.001);
-                }
+                this.updateBays(b,dt,b.entering);
                 this.bossHudTimer -= dt;
                 if (this.bossHudTimer <= 0) {
                     this.bossHudTimer = 0.08;
@@ -6855,7 +7047,7 @@
                     }
                 } else if (attack.kind === 'drones') {
                     this.spawnMegaDrones(b, 4);
-                    const escorts = this.enemies.filter(e => !e.dead && !e.guard);
+                    const escorts = this.enemies.filter(e => !e.dead && !e.guard && !e.diver);
                     for (const e of escorts) {
                         const escortAim = Math.atan2(this.player.y - e.y, this.player.x - e.x);
                         for (const spread of [-0.12, 0, 0.12]) {
@@ -6973,7 +7165,7 @@
                     let consumed = false;
 
                     if (this.boss && !this.boss.entering) {
-                        for (const hp of this.boss.hardpoints) {
+                        for (const hp of this.boss.targets) {
                             if (hp.dead || (b.hitTargets && b.hitTargets.includes(hp))) continue;
                             if (Math.hypot(b.x - hp.x, b.y - hp.y) < b.radius + hp.radius) {
                                 this.damageHardpoint(hp, b.dmg, b.tag, b.x, b.y, b.tag === 'CRYO' || b.cryo);
@@ -7595,13 +7787,16 @@
 
                 if(!this.boss && this.wavePending && !this.formationBreakPending)this.attackFormation?.drawTrack(ctx);
                 for (const e of this.enemies) {
-                    this.drawEnemy(ctx, e);
+                    if(!e.diver && !e.guard)this.drawEnemy(ctx, e);
                 }
 
                 if (this.boss && !this.boss.deathHidden) {
                     if(this.boss.group)this.drawCapitalGroup(ctx,this.boss);
                     else this.drawBoss(ctx, this.boss);
                 }
+
+                // Keep crossing defenders and launching Divers visible over the hull.
+                for(const e of this.enemies)if(!e.dead && (e.diver || e.guard))this.drawEnemy(ctx,e);
 
                 for (const pw of this.powerups) {
                     const scale = 1 + Math.sin(pw.pulse) * 0.08;
@@ -9095,6 +9290,7 @@
             }
 
             drawEnemy(ctx, e) {
+                if(e.diver)return this.drawDiver(ctx,e);
                 ctx.save();
                 ctx.translate(e.x, e.y);
                 if(e.slot?.ready && !e.retreating && !e.charging && !this.sky.reduced){
@@ -9108,7 +9304,7 @@
                     }
                 }
                 if(e.guard){
-                    const a=e.phase+e.guard.age*GUARD_ANGULAR_SPEED;
+                    const a=Math.atan2(e.y-e.guard.anchor.y,e.x-e.guard.anchor.x);
                     ctx.strokeStyle='#ffb66c';ctx.lineWidth=1.8;
                     ctx.beginPath();ctx.arc(0,0,e.radius+2,a-1.1,a+1.1);ctx.stroke();
                 }
@@ -9144,8 +9340,81 @@
                 ctx.restore();
             }
 
+            drawTethers(ctx,b){
+                if(!b.bays)return;
+                for(const h of b.hardpoints){
+                    if(h.dead)continue;
+                    ctx.save();
+                    ctx.translate(b.x,b.y);
+                    ctx.rotate(Math.atan2(h.y-b.y,h.x-b.x));
+                    const length=Math.hypot(h.x-b.x,h.y-b.y)-6;
+                    const base=b.radius*.72;
+                    ctx.fillStyle='#080917';ctx.fillRect(base,-3,length-base,6);
+                    for(let x=length,i=0;x>base;x-=6,i++){
+                        const height=i%2?1.4:3.4;
+                        ctx.strokeStyle=i%2?'#dfbd7b':'#9ba9c6';
+                        ctx.lineWidth=1.6;
+                        ctx.beginPath();ctx.roundRect(x-8,-height,10,2*height,1.4);ctx.stroke();
+                        ctx.fillStyle=h.charge?'#ff557c':b.archetype.accent;
+                        ctx.fillRect(x-5,-.7,2,1.4);
+                    }
+                    ctx.restore();
+                }
+            }
+
+            drawBay(ctx,b,h){
+                ctx.save();ctx.translate(h.x,h.y);
+                const mark=h.charge?h.mark:this.player;
+                const open=h.charge?1-h.charge/h.windup:0;
+                const color=h.hitFlash?'#ffffff':h.charge?(h.launch?'#ff517b':'#ffcf66'):b.archetype.accent;
+                if(h.charge){
+                    ctx.save();ctx.strokeStyle=color;ctx.globalAlpha=.45;
+                    ctx.setLineDash([3,6]);ctx.beginPath();ctx.moveTo(0,0);
+                    ctx.lineTo(mark.x-h.x,mark.y-h.y);ctx.stroke();ctx.restore();
+                    ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.beginPath();
+                    ctx.arc(0,0,h.radius+5,-Math.PI/2,open*Math.PI*2-Math.PI/2);ctx.stroke();
+                }
+                ctx.save();ctx.rotate(Math.atan2(mark.y-h.y,mark.x-h.x)-Math.PI/2);
+                ctx.scale(h.radius/12,h.radius/12);
+                ctx.fillStyle='#08091b';ctx.strokeStyle='#bd9562';ctx.lineWidth=1.4;
+                ctx.beginPath();ctx.arc(0,0,11,0,2*Math.PI);ctx.fill();ctx.stroke();
+                ctx.fillStyle=color;ctx.shadowBlur=5+open*8;ctx.shadowColor=color;
+                ctx.fill(new Path2D('M0 -8L6 -1L4 8H-4L-6 -1Z'));
+                ctx.shadowBlur=0;
+                ctx.fillStyle='#161023';ctx.fill(new Path2D('M0 -5L3 0V9H-3V0Z'));
+                for(const sign of [-1,1]){
+                    ctx.save();ctx.scale(sign,1);ctx.translate(3*open,0);
+                    ctx.fillStyle='#25233f';ctx.strokeStyle='#f1ce85';ctx.lineWidth=1;
+                    const jaw=new Path2D('M2 -12L9 -7L14 -10L12 4L7 13L4 7L6 -1Z');
+                    ctx.fill(jaw);ctx.stroke(jaw);
+                    ctx.fillStyle=color;ctx.fill(new Path2D('M8 -4L11 -5L8 6Z'));
+                    ctx.fillStyle='#ffdf9a';ctx.fillRect(4,7,2,8-open*6);
+                    ctx.restore();
+                }
+                if(h.launch&&h.charge){
+                    ctx.fillStyle='#ff6c96';ctx.fill(new Path2D('M0 13L-5 3L0 6L5 3Z'));
+                }
+                ctx.restore();
+                ctx.fillStyle='#020617';ctx.fillRect(-14,18,28,3);
+                ctx.fillStyle=h.hp<h.maxHp*.35?'#fb7185':'#67e8f9';
+                ctx.fillRect(-14,18,28*h.hp/h.maxHp,3);ctx.restore();
+            }
+
+            drawDiver(ctx,e){
+                ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.angle-Math.PI/2);
+                ctx.fillStyle='#f43268';ctx.shadowColor=e.color;ctx.shadowBlur=8;
+                ctx.beginPath();ctx.moveTo(-3,-6);ctx.lineTo(0,-21-4*Math.sin(e.phase));
+                ctx.lineTo(3,-6);ctx.fill();ctx.shadowBlur=0;
+                ctx.fillStyle='#120d24';ctx.strokeStyle=e.chillTimer?'#67e8f9':'#ff7894';ctx.lineWidth=1.4;
+                const body=new Path2D('M0 15L-4 7L-12 10L-9 -9L-5 -2L0 -10L5 -2L9 -9L12 10L4 7Z');
+                ctx.fill(body);ctx.stroke(body);ctx.fillStyle='#ff3261';
+                ctx.fill(new Path2D('M0 11L-4 0L0 -6L4 0Z'));ctx.fillStyle='#fff3cc';
+                ctx.beginPath();ctx.arc(0,1,2.1,0,Math.PI*2);ctx.fill();ctx.restore();
+            }
+
             drawBoss(ctx, b) {
                 ctx.save();
+                this.drawTethers(ctx,b);
                 ctx.translate(b.x, b.y);
                 if (this.bossDeath && this.boss === b) {
                     const death = this.bossDeath;
@@ -9253,33 +9522,7 @@
                 }
                 ctx.restore();
 
-                // Independent hardpoints are real targets, not decoration.
-                for (const hp of b.hardpoints) {
-                    if (hp.dead) continue;
-                    ctx.save();
-                    ctx.translate(hp.x, hp.y);
-                    const hpColor = hp.hitFlash > 0 ? '#ffffff' : b.archetype.color;
-                    const aim = Math.atan2(this.player.y - hp.y, this.player.x - hp.x);
-                    ctx.save();
-                    ctx.rotate(aim - Math.PI / 2);
-                    ctx.scale(hp.radius/10,hp.radius/10);
-                    ctx.strokeStyle = '#ffe3a3';
-                    ctx.lineWidth = 1;
-                    ctx.fillStyle = '#161323';
-                    const tower = new Path2D('M0 -11L4 -6L10 -8L8 4L3 8L2 13L-2 13L-3 8L-8 4L-10 -8L-4 -6Z');
-                    ctx.fill(tower); ctx.stroke(tower);
-                    ctx.fillStyle = hpColor;
-                    ctx.fill(new Path2D('M0 -8L5 -1L0 8L-5 -1Z M-1 6H1V14H-1Z'));
-                    ctx.fillStyle = '#fffadf';
-                    ctx.fill(new Path2D('M0 -5L2 0L0 4L-2 0Z'));
-                    ctx.restore();
-                    ctx.shadowBlur = 0;
-                    ctx.fillStyle = 'rgba(2,6,23,0.9)';
-                    ctx.fillRect(-14, 17, 28, 3);
-                    ctx.fillStyle = hp.hp / hp.maxHp < 0.35 ? '#fb7185' : '#67e8f9';
-                    ctx.fillRect(-14, 17, 28 * Math.max(0, hp.hp / hp.maxHp), 3);
-                    ctx.restore();
-                }
+                for(const h of b.hardpoints)if(!h.dead)this.drawBay(ctx,b,h);
             }
 
             // ========================================================================
@@ -9345,6 +9588,8 @@
                     sequence: [...game.gauntlet.sequence]
                 } : null,
                 wavePattern: game.boss?null:game.attackFormation?.name,
+                darkDivers:game.enemies.filter(e=>e.diver&&!e.dead).length,
+                hangars:game.boss?.targets.filter(h=>!h.capital&&!h.dead).length||0,
                 escorts: game.enemies.filter(e => !e.dead).length,
                 playerShield: game.player ? game.player.shield : null,
                 capitalShips: game.boss?.group ? game.boss.hardpoints.map(s=>({id:s.archetype.id,hp:s.hp,x:s.x,y:s.y,ward:s.wardActive})) : [],
