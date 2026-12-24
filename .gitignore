@@ -2,3 +2,5 @@ debug.log
 __grok/
 *.before-*.html
 .env*
+dist/
+.wrangler/

@@ -1,0 +1,35 @@
+{
+  "name": "falling-icarus",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-09-09",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "HALL",
+        "class_name": "Hall"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Hall"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "WRITES",
+      "namespace_id": "7411",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    }
+  ]
+}
