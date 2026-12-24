@@ -1619,6 +1619,147 @@
             }
         }
 
+        const ATTACK_PATTERNS=['Counter-Rings','Figure Eight','Zigzag'];
+        function patternIndex(round,wave){
+            return (round+wave-2)%ATTACK_PATTERNS.length;
+        }
+
+        // A wave keeps its slots as ships die. Survivors never jump to fill gaps.
+        class AttackFormation {
+            constructor(round,wave,rows,cols){
+                this.kind=patternIndex(round,wave);
+                this.name=ATTACK_PATTERNS[this.kind];
+                this.count=rows*cols;
+                this.cols=cols;
+                this.rows=rows;
+                this.age=0;
+                this.reverse=(Math.floor((wave-1)/3)+round)%2?1:-1;
+                this.pressure=1-Math.exp(-(wave-1)/5);
+                this.speed=(.84+.12*(rows-3))*(1+.58*this.pressure+.2*(1-Math.exp(-(round-1)/12)));
+                this.layers=rows>=5?3:2;
+                this.entry=1.32/Math.sqrt(this.speed);
+            }
+
+            assign(e,i){
+                const n=this.count;
+                const slot={x:e.x,y:e.y,age:0,index:i,delay:(i%this.cols)*.032};
+                if(this.kind===0){
+                    // Allocate by circumference, so inner rings are less crowded.
+                    let start=0;
+                    for(let k=1;k<=this.layers;k++){
+                        const end=Math.round(n*k*(k+1)/(this.layers*(this.layers+1)));
+                        if(i<end){
+                            slot.layer=k;
+                            slot.angle=2*Math.PI*(i-start+.5*(k%2))/(end-start);
+                            break;
+                        }
+                        start=end;
+                    }
+                }
+                e.slot=slot;
+            }
+
+            step(dt,w,h){
+                this.age+=dt;
+                this.cx=w/2;
+                this.top=69;
+                const bottom=Math.min(h-142,h*(.60+.085*this.pressure+.012*(this.rows-3)));
+                this.range=(bottom-this.top)/2;
+                this.cy=this.top+this.range;
+                this.rx=Math.min(this.cx-28,335);
+                this.r=Math.min(this.rx,this.range);
+                if(this.kind!==1 || (w===this.w && h===this.h))return;
+                // Equal arc length keeps the line moving evenly through both lobes.
+                this.w=w;this.h=h;
+                const distances=[0];
+                let x=0,y=0;
+                for(let i=1;i<=256;i++){
+                    const a=i*Math.PI/128,nx=this.rx*Math.sin(a),ny=this.range*Math.sin(2*a);
+                    distances.push(distances[i-1]+Math.hypot(nx-x,ny-y));
+                    x=nx;y=ny;
+                }
+                this.path=[0];
+                for(let i=1,j=1;i<=256;i++){
+                    const d=distances[256]*i/256;
+                    while(j<256 && distances[j]<d)j++;
+                    this.path.push((j-1+(d-distances[j-1])/(distances[j]-distances[j-1]))*Math.PI/128);
+                }
+            }
+
+            drawTrack(ctx){
+                if(!this.age || this.kind===2)return;
+                ctx.save();
+                ctx.translate(this.cx,this.cy);
+                ctx.globalAlpha=Math.min(.24,this.age*.23);
+                ctx.lineWidth=1;
+                ctx.setLineDash([4,9]);
+                if(this.kind===0){
+                    for(let k=1;k<=this.layers;k++){
+                        ctx.strokeStyle=k%2?'#9ad9ff':'#ffcd88';
+                        ctx.beginPath();
+                        ctx.arc(0,0,this.r*k/this.layers,0,Math.PI*2);
+                        ctx.stroke();
+                    }
+                }else{
+                    ctx.strokeStyle='#c5bcff';
+                    ctx.beginPath();
+                    for(let i=0;i<=128;i++){
+                        const a=i*Math.PI/64;
+                        ctx.lineTo(this.rx*Math.sin(a),this.range*Math.sin(2*a));
+                    }
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            move(e,dt,slow){
+                const s=e.slot;
+                if(e.charging)return;
+                // Ease back into the assigned slot after a freeze or a lance warning.
+                s.age=Math.min(this.age,s.age+dt*(slow<1?slow:1+Math.min(.8,(this.age-s.age)*2)));
+                const age=Math.max(0,s.age-s.delay);
+                const t=s.age*this.speed;
+                const dir=this.reverse;
+                let x,y,attack;
+                if(this.kind===0){
+                    const k=s.layer,r=this.r*k/this.layers;
+                    const a=s.angle+dir*(k%2?1:-1)*t*(1.18-.48*k/this.layers);
+                    x=this.cx+r*Math.cos(a);
+                    y=this.cy+r*Math.sin(a);
+                    attack=Math.sin(a)>.45;
+                }else if(this.kind===1){
+                    // A half-slot gap separates opposite passes on even-sized waves.
+                    const gap=this.count%2?0:.5;
+                    const u=(s.index/(this.count+gap)+dir*t*.105)%1;
+                    const p=(u<0?1+u:u)*256,j=Math.min(255,Math.floor(p));
+                    const a=this.path[j]+(this.path[j+1]-this.path[j])*(p-j);
+                    x=this.cx+this.rx*Math.sin(a);
+                    y=this.cy+this.range*Math.sin(2*a);
+                    attack=Math.abs(Math.sin(a))<.27;
+                }else{
+                    const col=s.index%this.cols,row=Math.floor(s.index/this.cols);
+                    const reach=Math.min(this.rx*.32,43+this.pressure*22);
+                    const pace=.53+.046*((row*7)%5);
+                    // Adjacent pilots turn in sequence without overtaking their neighbors.
+                    const phase=t*pace+row*.65+col*.048+.013*Math.sin(t*1.6+s.index);
+                    const turn=1-4*Math.abs(phase%1-.5);
+                    x=this.cx+(2*col/(this.cols-1)-1)*(this.rx-reach)+dir*(row%2?1:-1)*reach*turn;
+                    y=this.top+this.range*2*(row+.5+.45*Math.sin(phase*Math.PI*2))/this.rows;
+                    attack=Math.abs(turn)>.68;
+                }
+                const flight=e.genes?.flight;
+                if(flight==='feint')x+=7*Math.sin(t*4+e.phase);
+                if(flight==='sweep')x+=10*Math.sin(t*1.6);
+                if(flight==='surge')y+=9*Math.sin(t*3+e.phase);
+                const a=Math.min(1,age/this.entry),mix=a*a*(3-2*a);
+                e.x=s.x+(x-s.x)*mix;
+                e.y=s.y+(y-s.y)*mix;
+                e.phase+=dt*1.25*slow;
+                s.ready=a===1;
+                s.attack=attack;
+            }
+        }
+
         class LogicLadder {
             constructor(seedStr) {
                 this.seedStr = (seedStr || 'ICARUS-77').trim().toUpperCase();
@@ -3697,8 +3838,8 @@
                     ? (this.round===40?'ASCENDANCY • TWO PAIRS + MOTHERSHIP':'4-STAGE MEGA GAUNTLET')
                     : (nextMega ? `MEGA: ${nextMega.name} (${this.enemyHealth(nextMega.baseHp*(EVOLVED_MEGA[this.round]?3:1))} HP)` : `BOSS: ${nextRung.boss.name} (${this.enemyHealth(nextRung.bossHp)} HP)`);
                 this.dom.intelMutator.textContent = isGauntlet
-                    ? `${nextRung.formation.name} • ${nextRung.mutator.name}`
-                    : `${nextRung.formation.name} • ${nextRung.mutator.name} • 1:00`;
+                    ? `${ATTACK_PATTERNS[patternIndex(nextRung.round,1)]} • ${nextRung.mutator.name}`
+                    : `${ATTACK_PATTERNS[patternIndex(nextRung.round,1)]} • ${nextRung.mutator.name} • 1:00`;
                 this.dom.intelWeak.textContent = nextMega ? `WEAK: ${nextMega.weak.join('/')}` : `WEAK: ${nextRung.boss.weak.join('/')}`;
 
                 if(nextRung.evolution){
@@ -4149,7 +4290,7 @@
                                 ROUND ${rung.round} ${isCurrent ? '(ACTIVE)' : ''}
                             </span>
                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-950 text-cyan-300 border border-slate-700">
-                                ${rung.formation.name}
+                                ${ATTACK_PATTERNS[patternIndex(rung.round,1)]}
                             </span>
                         </div>
                         <div class="text-[11px] text-slate-300 mb-1">
@@ -4225,9 +4366,9 @@
                 this.shockwaves = [];
                 this.dom.bossHud.classList.add('hidden');
 
-                this.showToast(this.currentRung.evolution ? 'EVOLVE • '+this.evolutionBrief(this.currentRung.evolution) : timed
-                    ? `Round ${roundNum}: 1:00 • ${this.currentRung.formation.name} • ${this.currentRung.mutator.name}`
-                    : `Round ${roundNum}: ${this.currentRung.formation.name} • ${this.currentRung.mutator.name}`);
+                this.showToast(this.currentRung.evolution ? ATTACK_PATTERNS[patternIndex(roundNum,1)]+' • '+this.evolutionBrief(this.currentRung.evolution) : timed
+                    ? `Round ${roundNum}: 1:00 • ${ATTACK_PATTERNS[patternIndex(roundNum,1)]} • ${this.currentRung.mutator.name}`
+                    : `Round ${roundNum}: ${ATTACK_PATTERNS[patternIndex(roundNum,1)]} • ${this.currentRung.mutator.name}`);
                 this.spawnWave();
                 this.syncManualControls();
                 this.updateHUD();
@@ -4276,6 +4417,7 @@
                 const order=plan?.order || FLIGHT;
                 const cols = !timed || this.waveIndex >= 4 ? 7 : this.waveIndex === 1 ? 5 : 6;
                 const rows = this.difficulty.rows;
+                this.attackFormation=new AttackFormation(this.round,this.waveIndex,rows,cols);
                 // Leave maneuvering room below the lowest chevron on short screens.
                 const extra = rung.formation.id === 'chevron' ? (cols - 1) * 7 : 0;
                 const depthScale = Math.min(1, (this.height * .68 - 78) / ((rows - 1) * 42 + extra));
@@ -4304,7 +4446,7 @@
 
                         this.enemies.push({
                             x,
-                            y: y - 120,
+                            y: y - this.height*.72,
                             targetY: y,
                             baseX: x,
                             vx: 0,
@@ -4319,6 +4461,7 @@
                         });
                     }
                 }
+                this.enemies.forEach((e,i)=>this.attackFormation.assign(e,i));
                 const patrol = ALIENS.warden;
                 const patrolHp = this.enemyHealth(patrol.hp * rung.hpScale * heat.hp);
                 this.enemies.push({
@@ -4328,8 +4471,8 @@
                     cadence:heat.fire, chillTimer:0, dead:false, retreating:false
                 });
                 if(plan)this.enemies.forEach((e,i)=>this.ladder.engine.apply(e,plan,this.waveIndex,i));
-                if (timed && this.waveIndex > 1) {
-                    this.showToast(heat.hp > 1.12 ? `WAVE ${this.waveIndex} • PRESSURE UP` : `WAVE ${this.waveIndex}`);
+                if(this.waveIndex>1){
+                    this.showToast("WAVE "+this.waveIndex+" • "+this.attackFormation.name.toUpperCase());
                 }
             }
 
@@ -6337,6 +6480,7 @@
             }
 
             updateEnemies(dt) {
+                if(!this.boss)this.attackFormation?.step(dt,this.width,this.height);
                 const rung = this.currentRung;
                 for (let i = this.enemies.length - 1; i >= 0; i--) {
                     const e = this.enemies[i];
@@ -6360,7 +6504,9 @@
                     const prevX = e.x;
                     const prevY = e.y;
 
-                    if (e.y < e.targetY) {
+                    if(e.slot){
+                        this.attackFormation.move(e,dt,speedMult);
+                    } else if (e.y < e.targetY) {
                         e.y = Math.min(e.targetY,e.y + 80 * dt);
                     } else if(e.type==='warden') {
                         e.phase+=dt*3;
@@ -6384,8 +6530,10 @@
                     e.vx = (e.x - prevX) / Math.max(dt, 0.001);
                     e.vy = (e.y - prevY) / Math.max(dt, 0.001);
 
-                    e.fireCooldown -= dt * this.difficulty.fire * rung.fireScale * (e.cadence || 1) * speedMult;
-                    if(e.y >= e.targetY && e.y < this.height - 135) {
+                    // Favor firing on the forward arc, at the crossing or during a turn.
+                    const tempo=e.slot?(e.slot.attack?1.24+.12*this.attackFormation.pressure:.91):1;
+                    e.fireCooldown -= dt * this.difficulty.fire * rung.fireScale * (e.cadence || 1) * speedMult * tempo;
+                    if((e.slot?e.slot.ready:e.y >= e.targetY) && e.y < this.height - 135) {
                         if(e.type==='lancer' && !this.mutationDue(e) && e.fireCooldown<=0 && !e.charging) e.charging=.66;
                         if(e.charging) e.charging=Math.max(0,e.charging-dt*speedMult);
                         if(e.fireCooldown<=0 && !e.charging) {
@@ -7445,6 +7593,7 @@
                     ctx.restore();
                 }
 
+                if(!this.boss && this.wavePending && !this.formationBreakPending)this.attackFormation?.drawTrack(ctx);
                 for (const e of this.enemies) {
                     this.drawEnemy(ctx, e);
                 }
@@ -8948,6 +9097,16 @@
             drawEnemy(ctx, e) {
                 ctx.save();
                 ctx.translate(e.x, e.y);
+                if(e.slot?.ready && !e.retreating && !e.charging && !this.sky.reduced){
+                    const length=Math.hypot(e.vx,e.vy);
+                    if(length>1){
+                        ctx.save();
+                        ctx.rotate(Math.atan2(-e.vy,-e.vx));
+                        ctx.fillStyle=e.color;ctx.globalAlpha=.26;
+                        ctx.beginPath();ctx.moveTo(0,-3);ctx.lineTo(Math.min(34,length*.17),0);
+                        ctx.lineTo(0,3);ctx.fill();ctx.restore();
+                    }
+                }
                 if(e.guard){
                     const a=e.phase+e.guard.age*GUARD_ANGULAR_SPEED;
                     ctx.strokeStyle='#ffb66c';ctx.lineWidth=1.8;
@@ -9185,6 +9344,7 @@
                     activeBossStage: game.boss && Number.isInteger(game.boss.gauntletStage) ? game.boss.gauntletStage : null,
                     sequence: [...game.gauntlet.sequence]
                 } : null,
+                wavePattern: game.boss?null:game.attackFormation?.name,
                 escorts: game.enemies.filter(e => !e.dead).length,
                 playerShield: game.player ? game.player.shield : null,
                 capitalShips: game.boss?.group ? game.boss.hardpoints.map(s=>({id:s.archetype.id,hp:s.hp,x:s.x,y:s.y,ward:s.wardActive})) : [],
