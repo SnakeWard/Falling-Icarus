@@ -2657,7 +2657,7 @@
                 Object.assign(this,sector(round));
                 const token=++this.job,hash=hashSeed('sky|'+key),rng=mulberry32(hash);
                 this.time=0;this.distance=0;this.images=[];
-                this.swirl=0;
+                this.swirl=0;this.orbitTravel=0;this.spin=0;this.twist=0;this.drive=0;
                 const orbit=mulberry32(hash^0x47c95a);
                 this.orbiters=this.theme===1?Array.from({length:540},(_,i)=>{
                     const radius=1.56+4.6*orbit()**1.25;
@@ -2702,13 +2702,28 @@
                     this.worker.postMessage(args);
                 }catch(_){fallback();}
             }
-            update(dt,warp,bossActive=false){
+            update(dt,warp,bossActive=false,phase=1,maxPhase=4,stage=0){
                 if(this.theme===1){
                     const target=bossActive?1:0;
                     this.swirl+=(target-this.swirl)*(1-Math.exp(-dt*1.8));
                 }
                 this.time+=dt;
-                this.distance+=dt*(this.reduced?1:1+(warp-1)*.74);
+                const speed=this.reduced?1:1+(warp-1)*.74;
+                this.distance+=dt*speed;
+                if(this.theme>=4){
+                    // Integrate speed so phase changes never jump the camera forward.
+                    const engage=bossActive&&!this.reduced;
+                    this.drive=this.reduced?0:this.drive+((engage?1:0)-this.drive)*(1-Math.exp(-dt*2));
+                    const progress=(phase-1)/Math.max(1,maxPhase-1);
+                    if(this.theme===7){
+                        // Keep the distortion gained across all four gauntlet fights.
+                        const intensity=engage?Math.min(1,(stage+progress)/4):0;
+                        this.twist+=Math.max(0,intensity-this.twist)*(1-Math.exp(-dt*1.6));
+                        this.spin+=dt*(this.reduced?.018:.036+.032*(speed-1)+.32*this.drive+1.25*this.twist);
+                    }else{
+                        this.orbitTravel+=dt*speed*(1+this.drive*(2.4+1.6*progress));
+                    }
+                }
             }
             draw(ctx,w,h,stars,warp){
                 const t=this.time,d=this.distance,theme=this.theme;
@@ -2719,7 +2734,7 @@
                 ctx.fillStyle='#030615';ctx.fillRect(0,0,w,h);
                 if(theme>=4){
                     if(theme===7)this.wormhole(ctx,w,h,d);
-                    else this.atmosphere(ctx,w,h,d);
+                    else this.atmosphere(ctx,w,h,this.orbitTravel);
                     ctx.restore();return;
                 }
                 const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,w*1.05);
@@ -2774,10 +2789,10 @@
                 }
                 if(type===2){
                     for(let i=0;i<w;i+=2){
-                        const x=i/w,y=h*(.18+.04*Math.sin(x*8+d*.03)+.019*Math.sin(x*19-d*.02));
+                        const x=i/w,y=h*(.18+.04*Math.sin(x*8+this.distance*.03)+.019*Math.sin(x*19-this.distance*.02));
                         const g=c.createLinearGradient(0,y-h*.16,0,y);
                         g.addColorStop(0,'#7147ff00');g.addColorStop(.8,'#00ffa9');g.addColorStop(1,'#bcfff100');
-                        c.globalAlpha=.24+.12*Math.sin(i*1.23)+.1*Math.cos(x*33+d*.08);
+                        c.globalAlpha=.24+.12*Math.sin(i*1.23)+.1*Math.cos(x*33+this.distance*.08);
                         c.fillStyle=g;c.fillRect(i,0,2,y);
                     }
                 }
@@ -2820,18 +2835,40 @@
             wormhole(c,w,h,d){
                 const x=w*(.5+.1*Math.sin(d*.032)),y=h*(.42+.065*Math.cos(d*.037));
                 const span=1.75*Math.hypot(w,h),r=span*.029;
-                c.translate(x,y);c.rotate(-d*.036);
+                const bend=this.reduced?0:this.twist,angle=this.spin;
+                c.translate(x,y);
+                c.rotate(angle*.29);
+                const stretch=1+bend*(.17+.09*Math.sin(angle*1.3));
+                c.scale(stretch,1/stretch);
+                c.transform(1,.17*bend*Math.sin(angle*.87),0,1,0,0);
+                c.rotate(-angle*1.29);
                 if(this.images.length){
                     c.globalAlpha=.65;c.drawImage(this.images[0],-span/2,-span/2,span,span);
+                }
+                // Spiral ridges tighten toward the throat as the gauntlet advances.
+                if(bend>.001){
+                    c.lineWidth=1.25;
+                    for(let j=0;j<18;j++){
+                        c.strokeStyle=j%2?'#92efff':'#d394ff';
+                        c.globalAlpha=bend*(.13+.08*Math.sin(j*13+angle));
+                        c.beginPath();
+                        for(let k=0;k<=64;k++){
+                            const z=k/64,radius=r*Math.pow(17,z);
+                            const a=j*Math.PI/9-4.2*z-bend*z*z*3.5+.24*Math.sin(angle+6*z+j);
+                            c.lineTo(radius*Math.cos(a),radius*Math.sin(a));
+                        }
+                        c.stroke();
+                    }
                 }
                 c.strokeStyle='#baf4ff';
                 for(const p of this.dust){
                     const z=(p.y+d*(this.reduced?.012:.046))%1;
-                    const radius=r*Math.pow(17,z),angle=p.x*Math.PI*2-4.2*z;
-                    const len=this.reduced?.002:.008+p.light*.021;
+                    const radius=r*Math.pow(17,z),angle=p.x*Math.PI*2-4.2*z-bend*z*z*3.5;
+                    const len=this.reduced?.002:.008+p.light*.021+.013*bend;
+                    const tail=angle-(1.48+2.47*bend*z)*len;
                     c.globalAlpha=p.light*Math.min(1,z*6);c.lineWidth=.3+p.size*z;
                     c.beginPath();c.moveTo(radius*Math.cos(angle),radius*Math.sin(angle));
-                    c.lineTo(radius*(1+len)*Math.cos(angle-1.48*len),radius*(1+len)*Math.sin(angle-1.48*len));c.stroke();
+                    c.lineTo(radius*(1+len)*Math.cos(tail),radius*(1+len)*Math.sin(tail));c.stroke();
                 }
                 c.globalAlpha=1;
                 const throat=c.createRadialGradient(0,0,0,0,0,r*2);
@@ -7843,7 +7880,7 @@
                 const warpLerp = targetWarp > this.warpMult ? Math.min(1, dt * 6.5) : Math.min(1, dt * 2.4);
                 this.warpMult += (targetWarp - this.warpMult) * warpLerp;
 
-                if(this.state==='playing'||this.state==='cinematic')this.sky.update(dt,this.warpMult,!!this.boss);
+                if(this.state==='playing'||this.state==='cinematic')this.sky.update(dt,this.warpMult,!!this.boss,this.boss?.phase,this.boss?.maxPhase,this.gauntlet?.stage);
                 // Scroll multi-layer parallax starfield
                 for (const s of this.stars) {
                     s.y += s.speed * this.warpMult * dt;
