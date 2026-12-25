@@ -8,6 +8,10 @@ export default {
   async fetch(request,env) {
     const url=new URL(request.url);
     if(!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    if(url.pathname==="/api/plays" && request.method==="GET"){
+      const counts=await Promise.all(["global-v1","forever-war-v1"].map(key=>env.HALL.getByName(key).plays()));
+      return json({plays:counts[0]+counts[1]});
+    }
     const start=url.pathname==="/api/runs";
     if(!start && url.pathname!=="/api/scores")return error("Unknown endpoint",404);
     const mode=url.searchParams.get("mode")||"campaign";
@@ -28,7 +32,7 @@ export default {
     if(ip && !(await env.WRITES.limit({key:ip})).success)return error("Too many attempts. Try again in a minute.",429);
     const data=await request.json().catch(()=>null);
     if(!data || !tiers.includes(data.tier))return error("Invalid difficulty");
-    if(start)return json(await board.begin(data.tier,!war&&data.evolve===true));
+    if(start)return json(await board.begin(data.tier,!war&&data.evolve===true,data.countPlay===true && !/bot|crawler|spider|headless/i.test(request.headers.get("User-Agent")||"")));
     const {token,name,score,round}=data;
     if(typeof token!=="string" || token.length!==36 || typeof name!=="string" ||
        !/^[A-Z0-9 -]{1,10}$/.test(name) || !/[A-Z0-9]/.test(name) ||
@@ -47,15 +51,21 @@ export class Hall extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS runs(
       token TEXT PRIMARY KEY, started INTEGER, tier TEXT, evolve INTEGER, receipt TEXT);
       CREATE INDEX IF NOT EXISTS expiration ON runs(started);
+      CREATE TABLE IF NOT EXISTS counters(id INTEGER PRIMARY KEY, total INTEGER NOT NULL);
+      INSERT OR IGNORE INTO counters VALUES(1,0);
       CREATE TABLE IF NOT EXISTS scores(
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, score INTEGER,
       round INTEGER, tier TEXT, evolve INTEGER);
       CREATE INDEX IF NOT EXISTS ranked ON scores(tier,score DESC,id);`);
   }
-  begin(tier,evolve){
+  plays(){
+    return this.sql.exec("SELECT total FROM counters WHERE id=?",1).toArray()[0].total;
+  }
+  begin(tier,evolve,countPlay=false){
     const token=crypto.randomUUID(),now=Date.now();
     this.sql.exec("DELETE FROM runs WHERE started < ?",now-86400000);
     this.sql.exec("INSERT INTO runs VALUES(?,?,?,?,NULL)",token,now,tier,Number(evolve));
+    if(countPlay)this.sql.exec("UPDATE counters SET total=total+1 WHERE id=1");
     return {token};
   }
   read(tier){

@@ -881,6 +881,7 @@
                 </div>
                 <button id="btn-start" type="button">✦ &nbsp; ENTER HANGAR &nbsp; ✦</button>
                 <button data-hall type="button">♛ Global Scores</button>
+                <div data-play-count hidden style="color:#e3c997;font:600 11px/1.5 monospace;letter-spacing:.12em;text-transform:uppercase"></div>
                 <p class="launch-tip"><span id="supply-tip">Tap capsules for shields, buffs and Scrap.</span><br><span id="mode-tip">Clear round 10 for manual controls and 20 for Evolve.</span></p>
             </section>
 
@@ -1035,6 +1036,7 @@
                 <div class="text-[11px] font-bold uppercase tracking-widest text-rose-400 mb-1">Wings Melted</div>
                 <h2 class="font-display text-3xl font-black text-white mb-3">ICARUS FALLEN</h2>
 
+                <div data-play-count hidden style="color:#e3c997;font:600 11px/1.5 monospace;letter-spacing:.12em;text-transform:uppercase"></div>
                 <div class="w-full max-w-xs hud-glass rounded-xl p-3.5 mb-4 grid grid-cols-2 gap-3 text-left">
                     <div>
                         <div class="text-[10px] text-slate-400 uppercase">Final Score</div>
@@ -1163,7 +1165,7 @@
                 tag: 'BLAST',
                 color: '#fbbf24',
                 cost: 0,
-                desc: 'Rotary cannon. Faster, harder hits each rank. Blast at L3, armor piercing at L6, four streams at L9.',
+                desc: '24 volleys per belt, 1.2s reload. Pause fire to steady recoil. Blast at L3, armor piercing at L6, four streams at L9.',
                 baseCooldown: 0.19,
                 baseDamage: 12
             },
@@ -2603,6 +2605,7 @@
         }
 
         // Stream count follows earned mastery. Velocity and cadence keep climbing after L9.
+        const VULCAN={capacity:24,reload:1.2};
         const AUTOMATICS={
             gatling:{speed:720,streams:1,cone:.52},
             multi_stream:{speed:620,streams:2,cone:.62},
@@ -3890,6 +3893,7 @@
                 }
                 el('close').onclick=()=>this.panel.close();
                 this.tier.onchange=el('refresh').onclick=()=>this.load();
+                this.refreshPlays();
                 this.entry.onsubmit=e=>{e.preventDefault();this.post();};
                 this.name.oninput=()=>{this.name.value=this.name.value.toUpperCase().replace(/[^A-Z0-9 -]/g,'');};
             }
@@ -3905,15 +3909,33 @@
                     return value;
                 }finally{clearTimeout(timeout);}
             }
+            async refreshPlays(){
+                try{
+                    const {plays}=await this.request('plays');
+                    if(!Number.isSafeInteger(plays)||plays<0)return;
+                    this.total=Math.max(this.total||0,plays);
+                    for(const el of document.querySelectorAll('[data-play-count]')){
+                        el.textContent=this.total.toLocaleString()+' global '+(this.total===1?'play':'plays');
+                        el.hidden=false;
+                    }
+                }catch{} // Offline play remains available without showing a misleading zero.
+            }
             begin(tier,evolve,war=false){
                 this.run={tier,evolve,war};
-                this.ticket(this.run);
             }
-            ticket(run){
-                run.pending=this.request('runs',{tier:run.tier,evolve:run.evolve,war:run.war})
+            launch(event){
+                const run=this.run;
+                if(!run||run.pending)return;
+                // A player can choose autopilot. Only the launch gesture determines eligibility.
+                const params=new URLSearchParams(location.search);
+                const countPlay=event.isTrusted && !navigator.webdriver &&
+                    !['localhost','127.0.0.1','[::1]'].includes(location.hostname) &&
+                    !['test','aiTest','playtest'].some(key=>params.has(key));
+                run.pending=this.request('runs',{tier:run.tier,evolve:run.evolve,war:run.war,countPlay})
                     .then(r=>run.token=r.token).catch(()=>null);
             }
             finish(game){
+                this.refreshPlays();
                 const r=this.run;if(!r)return;
                 r.score=game.score;r.round=r.war?Math.max(1,Math.floor(game.war.time)):game.round;
                 this.name.value=game.player.callsign||'ICARUS';
@@ -4471,12 +4493,13 @@
                 });
 
                 // Launch Next Round from Hangar
-                this.dom.btnLaunchRound.addEventListener('click', () => {
+                this.dom.btnLaunchRound.addEventListener('click', event => {
                     this.sound.armTracks();
                     this.sound.playPowerup(true);
                     this.dom.screenHangar.classList.add('hidden');
                     this.state = 'playing';
                     this.lastTime = performance.now();
+                    this.hall.launch(event);
                     if(this.war)this.war.fly();else this.startRound(this.round);
                 });
 
@@ -6797,6 +6820,7 @@
                     if (mode.manualSteering) p.aiState = firing && target ? 'OVERRIDE FIRE' : 'FULL OVERRIDE';
                     else p.aiState = firing && target ? 'MANUAL FIRE' : (target ? 'GUNNERY READY' : 'GUNNERY SCAN');
                 }
+                this.advanceVulcan(p,dt);
                 this.ventPulse(p.primary,dt);
                 for(const orb of p.orbs)this.ventPulse(orb,dt);
                 if (!mode.manualFiring || firing) this.updateWeaponSystems(dt, target);
@@ -6867,6 +6891,35 @@
                 if(mount.hot)mount.cooldown=0;
             }
 
+            // The belt belongs to the ship so swapping primaries cannot refill it.
+            advanceVulcan(p,dt){
+                const v=p.vulcan;
+                if(!v)return;
+                v.age+=dt;
+                if(v.reload>0){
+                    v.reload=Math.max(0,v.reload-dt);
+                    if(v.reload<1e-8){v.reload=0;v.left=VULCAN.capacity;}
+                }
+            }
+
+            fireVulcan(angle){
+                const p=this.player;
+                const v=p.vulcan??={left:VULCAN.capacity,reload:0,age:1,kick:0,phase:0};
+                if(v.reload)return null;
+                // Slow lateral walk and a smaller barrel-to-barrel stagger. Keep combat RNG untouched.
+                const settled=Math.max(0,Math.min(1,(v.age-.21)/.35));
+                v.kick*=1-settled;
+                v.phase+=1.83;
+                v.angle=angle+v.kick*(.019*Math.sin(v.phase)+.009*Math.sin(v.phase*.63));
+                v.kick=Math.min(1,v.kick+.17);
+                v.age=0;
+                if(--v.left===0){
+                    v.reload=VULCAN.reload;
+                    p.primary.cooldown=0;
+                }
+                return v.angle;
+            }
+
             updateWeaponSystems(dt, target) {
                 const p = this.player;
                 const c = p.computed;
@@ -6879,7 +6932,7 @@
 
                 // A) Primary Weapon
                 const priCfg = PRIMARY_WEAPONS[p.primary.id];
-                const locked=priCfg.id==='pulse_laser' && p.primary.hot;
+                const locked=priCfg.id==='pulse_laser' ? p.primary.hot : priCfg.id==='gatling' && p.vulcan?.reload>0;
                 if(!locked)p.primary.cooldown -= dt * fireRateMult;
                 if (!locked && p.primary.cooldown <= 0) {
                     const lvlFactor = weaponPower(p.primary.level,.28);
@@ -7064,7 +7117,9 @@
                 const id=cfg.id,gun=gunStats(id,level);
                 const vulcan=id==='gatling',pulse=id==='pulse_laser';
                 const n=gun.streams || 3+(orb?0:Math.min(2,Math.floor(level/2)))+(level>=3?1:0);
-                const center=aim(gun.speed,gun.cone);
+                const lead=aim(gun.speed,gun.cone);
+                const center=vulcan?this.fireVulcan(lead):lead;
+                if(center===null)return;
                 if(!orb||pulse)this.sound.playShot(id);
                 for(let i=0;i<n;i++){
                     const lane=i-(n-1)/2;
@@ -7072,7 +7127,7 @@
                     const a=center+(gun.streams?0:lane*.48/(n-1));
                     this.playerBullets.push({
                         art:id,dart:true,age:0,life:3,level,mini:orb,boost,
-                        x:x-off*Math.sin(a),y:y+off*Math.cos(a),
+                        x:x-off*Math.sin(a),y:y+off*Math.cos(a)+(vulcan?3:0),
                         vx:Math.cos(a)*gun.speed,vy:Math.sin(a)*gun.speed,
                         radius:(orb?2.6:3.2)+gun.growth+(boost?.45:0),
                         tag:cfg.tag,color:boost?'#ffdb50':cfg.color,dmg:dmg*(1+.32*gun.growth),
@@ -9571,6 +9626,7 @@
                 }
 
                 this.drawPlayer(ctx, this.player);
+                if(this.player.primary.id==='gatling')this.drawVulcan(ctx,this.player);
                 this.drawPulseHeat(ctx,this.player);
 
                 for (const pt of this.particles) {
@@ -10611,6 +10667,37 @@
                 } else if (insigniaId === 'cross') {
                     ctx.fillRect(-0.7, -4.2, 1.4, 8.4);
                     ctx.fillRect(-3.4, -0.7, 6.8, 1.4);
+                }
+                ctx.restore();
+            }
+
+            drawVulcan(ctx,p){
+                const v=p.vulcan;
+                if(!v)return;
+                ctx.save();
+                if(v.age<.09){
+                    const kick=1-v.age/.09;
+                    ctx.save();ctx.translate(p.x,p.y-19+kick*3);ctx.rotate(v.angle);
+                    ctx.globalAlpha=kick;ctx.globalCompositeOperation='lighter';
+                    const lanes=gunStats('gatling',p.primary.level).streams;
+                    for(let i=0;i<lanes;i++){
+                        const y=9*(i-(lanes-1)*.5);
+                        ctx.fillStyle='#ff8815';ctx.beginPath();ctx.moveTo(-3,y);
+                        ctx.lineTo(3,y-3);ctx.lineTo(8+kick*8,y);ctx.lineTo(3,y+3);ctx.fill();
+                        ctx.fillStyle='#fff2bd';ctx.fillRect(0,y-1,8,2);
+                    }
+                    ctx.restore();
+                }
+                ctx.translate(Math.max(29,Math.min(this.width-29,p.x)),Math.min(this.height-7,p.y+39));
+                ctx.fillStyle='#030817';ctx.fillRect(-26,-1,52,6);
+                ctx.fillStyle=v.reload?'#ffc979':'#ffad37';
+                if(v.reload){
+                    ctx.fillRect(-24,0,48*(1-v.reload/VULCAN.reload),4);
+                    ctx.font='bold 10px monospace';ctx.textAlign='center';
+                    ctx.strokeStyle='#050815';ctx.lineWidth=3;
+                    ctx.strokeText('RELOAD',0,-4);ctx.fillText('RELOAD',0,-4);
+                }else{
+                    for(let i=0;i<v.left;i++)ctx.fillRect(-24+i*2,0,1.5,4);
                 }
                 ctx.restore();
             }
