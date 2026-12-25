@@ -2751,8 +2751,14 @@
                                 const p=light*(.35+n+.4*f);
                                 o[i]=110*p;o[i+1]=210*p+54*crack;o[i+2]=251*p+86*crack;
                             }else{
-                                const p=(.2+light)*(n**2+.7*f);
-                                o[i]=120*p+255*crack;o[i+1]=98*p+67*crack;o[i+2]=105*p;
+                                const coast=smooth(sat((f+.19*n-.59)*55));
+                                const land=(.28+n*n*1.6)*coast;
+                                const clouds=sat((fbm(1.7*u+f*3,3*v+n*.6,6)-.51)*6)*(.32+.68*n);
+                                const rim=(1-z)**3;
+                                const hot=crack*coast*.38;
+                                o[i]=light*(12+land*174+clouds*209+rim*122)+hot*255;
+                                o[i+1]=light*(68+land*77+clouds*183+rim*156)+hot*74;
+                                o[i+2]=light*(113-34*coast+clouds*160+rim*189)+10;
                             }
                         }
                         o[i+3]=255;
@@ -2766,6 +2772,43 @@
                         pixels[i+2]=source[i]*1.18;
                     }
                     images.push({w,h,pixels});
+                }
+                if(theme===15){
+                    // Split a single continuous globe. Project the cut faces inward behind each slab.
+                    const size=640,mask=new Uint8Array(size*size),surface=images.pop().pixels;
+                    for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+                        const q=j*size+i;if(!surface[4*q+3])continue;
+                        const x=i/320-1,y=j/320-1;
+                        const ridge=fbm(x*10+offset,y*10,6)-.5;
+                        const seam=x+.44*y-.14+.28*ridge+.09*Math.sin(y*9);
+                        const split=y-.25*x+.32*ridge;
+                        mask[q]=seam<0?(split<-.57?1:split>.53?3:2):(split<-.17?4:5);
+                    }
+                    const directions=[[-29,-46],[-52,-20],[-31,42],[42,-26],[47,39]];
+                    directions.forEach(([dx,dy],index)=>{
+                        const face=index+1;
+                        raster(size,size,(x,y,o,i)=>{
+                            const q=i/4;
+                            if(mask[q]===face){
+                                for(let k=0;k<4;k++)o[i+k]=surface[i+k];
+                                return;
+                            }
+                            // Trace through the exposed mantle to the nearest lip of crust.
+                            const col=q%size,row=Math.floor(q/size);
+                            for(let d=1;d<=54;d++){
+                                const a=col+Math.round(dx*d/54),b=row+Math.round(dy*d/54);
+                                if(a<0||a>=size||b<0||b>=size)break;
+                                if(mask[b*size+a]!==face)continue;
+                                const grain=fbm(col*.18,row*.18,4),depth=d/54;
+                                const strata=fbm(a*.04+grain*.6,b*.05+depth*9,4);
+                                const heat=sat((depth+.56*grain+.62*strata-1.02)*2.1);
+                                const rock=(12+115*grain**3+42*strata**3)*(1-depth*.8);
+                                o[i]=rock+226*heat;o[i+1]=rock*.75+91*heat**3;
+                                o[i+2]=rock*.81+18*heat;o[i+3]=255;break;
+                            }
+                        });
+                    });
+                    images.push(...bakeSpace(seed,3,palette));
                 }
                 if(theme===10)images.push(...bakeSpace(seed,3,palette));
                 return images;
@@ -3322,30 +3365,38 @@
                         crystal(w*(p.x+.24*z-.12),h*z,s*(.004+.02*p.light),a+i);
                     }
                 }else if(id===15){
-                    c.translate(w*.5,h*.41);c.rotate(a*.43);
-                    const r=.30*s;
-                    glow(0,0,r*1.65,'#fa3718');star(0,0,r*.32,'#ff8e24');
-                    // Split the same crust along shared jagged radial faults.
-                    const fault=(angle,reverse)=>{
-                        for(let k=0;k<=12;k++){
-                            const l=reverse?12-k:k,dist=r*(.08+l*.081);
-                            const u=angle+.078*Math.sin(l*2.7+4*angle);
-                            c.lineTo(dist*Math.cos(u),dist*Math.sin(u));
+                    const r=s*.32,cx=w*(.48+.035*Math.sin(a)),cy=h*.39;
+                    const drift=t;
+                    const debris=(near)=>{
+                        for(let i=0;i<125;i++){
+                            const p=this.dust[i],close=i>=98;
+                            if(close!==near)continue;
+                            const depth=close?.52+.48*p.x:p.x*.45;
+                            const travel=p.y+drift*(.015+.104*depth**2),age=travel%1;
+                            const u=i*2.39996+drift*.013+Math.floor(travel)*1.73;
+                            const dist=r*(.54+age*(close?2.6:1.5));
+                            const rad=s*(.004+.103*depth**4)*(.55+age*1.4);
+                            c.save();c.translate(cx+dist*Math.cos(u),cy+dist*Math.sin(u)*1.2);
+                            c.rotate(i+drift*(p.light-.3)*1.1);
+                            c.globalAlpha=Math.min(1,age*9,(1-age)*6)*(close?.9:.63);
+                            c.drawImage(this.images[6+i%(close?6:14)],-rad,-rad,rad*2,rad*2);
+                            c.restore();
                         }
                     };
-                    for(let i=0;i<12;i++){
-                        const p=this.dust[i],angle=full*(i+.5)/12;
-                        const gap=r*(.064+.36*p.y**3+.07*Math.sin(a*2+i)+.24*this.energy);
-                        c.save();c.translate(Math.cos(angle)*gap,Math.sin(angle)*gap);
-                        c.rotate(.09*Math.sin(a+i));
-                        c.beginPath();fault(i*full/12,false);fault((i+1)*full/12,true);c.closePath();
-                        c.clip();sphere(r,0);glow(0,0,r*.68,'#fa4812');c.restore();
+                    debris(false);
+                    c.save();c.translate(cx,cy);c.rotate(-.16+.13*Math.sin(a));
+                    glow(-r*.52,-r*.6,r*1.32,'#4299de',.42);
+                    glow(r*.11,0,r*.94,'#ff4313',.85);
+                    const breaks=[[-.12,-.18],[-.08,-.02],[-.17,.24],[.26,-.12],[.17,.17]];
+                    for(const i of [3,0,4,1,2]){
+                        const [x,y]=breaks[i],gap=1+.14*Math.sin(t*.17+i)+.29*this.energy;
+                        c.save();c.translate(r*x*gap,r*y*gap);
+                        c.rotate((i-2)*.035+.043*Math.sin(t*.074+i));
+                        c.drawImage(this.images[i+1],-r,-r,2*r,2*r);c.restore();
                     }
-                    for(let i=0;i<85;i++){
-                        const p=this.dust[i],u=p.y*full+t*.014,rho=r*(1.24+p.x*.72);
-                        c.fillStyle=i%4?'#956456':'#ff8b34';
-                        c.fillRect(Math.cos(u)*rho,Math.sin(u)*rho,2+3*p.light,1+3*p.light);
-                    }
+                    glow(.09*r,.04*r,.39*r,'#ff5815',.68+.1*Math.sin(t*1.4));
+                    c.restore();
+                    debris(true);
                 }else if(id===17){
                     c.save();c.translate(w*.68,h*.28);glow(0,0,s*.42,'#3188ab');
                     sphere(s*.208,.24*Math.sin(a));c.restore();
