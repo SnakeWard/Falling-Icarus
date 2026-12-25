@@ -3218,17 +3218,46 @@
                 }else if(id===11){
                     c.translate(centerX,centerY);c.rotate(a*1.8);
                     const l=s*.245;
-                    for(let i=0;i<145;i++){
-                        const u=(i/145+t*.18)%1,p=this.dust[i];
-                        const x=l*(1-2*u),y=l*(.38*Math.sin(full*u)+(.5-p.x)*.22);
-                        c.globalAlpha=.2+.65*p.y;c.fillStyle=i%3?'#ffc475':'#9edfff';c.fillRect(x,y,2.1,1.5);
+                    // In the rotating frame, gas fans off the donor, pinches into
+                    // a narrow stream and winds around the hot companion.
+                    c.save();c.translate(-l,0);c.scale(s,s);
+                    c.globalCompositeOperation='lighter';c.lineCap='round';
+                    const plasma=c.createLinearGradient(.41,0,-.1,0);
+                    plasma.addColorStop(0,'#ff5314');plasma.addColorStop(.26,'#ffa343');
+                    plasma.addColorStop(.55,'#ffe4ca');plasma.addColorStop(.77,'#91baff');
+                    plasma.addColorStop(1,'#478eff');
+                    c.strokeStyle=plasma;
+                    for(let i=0;i<80;i++){
+                        const p=this.dust[i],lane=p.x*2-1,phase=p.y*full;
+                        const head=(p.y+t*(.21+.09*p.x))%1;
+                        const streak=i>=44;
+                        c.beginPath();
+                        const steps=streak?10:72;
+                        for(let j=0;j<=steps;j++){
+                            const u=streak?Math.max(0,head-(1-j/steps)*(.04+.12*p.x)):j/steps;
+                            const v=1-u,eddy=Math.sin(18*u-4*t+phase)+.45*Math.sin(37*u-6*t+i);
+                            const spread=.072*v**9+.008+.018*u;
+                            const offset=spread*(lane+.23*eddy);
+                            const radius=.143+.278*v**2.6+offset*u;
+                            const angle=4.35*u**2.65+.055*u*Math.sin(9*u-t*2)+offset*v/radius;
+                            c.lineTo(radius*Math.cos(angle),radius*Math.sin(angle));
+                        }
+                        c.lineWidth=i<8?.029:i<19?.011:streak?.0016:.0014;
+                        c.globalAlpha=streak?.38*Math.sin(pi*head):i<8?.031:i<19?.046:.09;
+                        c.stroke();
                     }
-                    c.globalAlpha=1;
+                    c.restore();
                     for(const side of [-1,1]){
                         const r=s*(side>0?.105:.157);
                         c.save();c.translate(l*side,0);
                         glow(0,0,r*2.5,side>0?'#ff6921':'#428aff');
-                        sphere(r,t*.08*side,side<0?2:1);c.restore();
+                        sphere(r,t*.08*side,side<0?2:1);
+                        const rim=c.createRadialGradient(0,0,r*.74,0,0,r*1.12);
+                        rim.addColorStop(0,'#00000000');rim.addColorStop(.65,side>0?'#ff92235c':'#83cfff66');
+                        rim.addColorStop(1,'#00000000');c.fillStyle=rim;c.fillRect(-r*1.12,-r*1.12,r*2.24,r*2.24);
+                        if(side>0)glow(-r*.94,0,r*.68,'#ff8127',.8);
+                        else glow(-r*.7,r*.69,r*.45,'#94dfff',.58);
+                        c.restore();
                     }
                 }else if(id===13){
                     c.translate(centerX,centerY);c.rotate(a*3.1);
