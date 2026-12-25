@@ -6936,7 +6936,7 @@
                 const part=(image,x,y,at,span)=>{
                     const side=Math.sign(x)|| (rng()<.5?-1:1);
                     d.parts.push({image,x,y,at,span,vx:side*(6+10*rng()),vy:3+12*rng()+(y<0?-10:0),
-                        spin:side*(.65+rng()*2.6),life:1.65+rng()*1.35});
+                        spin:side*(.65+rng()*2.6),life:4.2+rng()*2.4,trailLength:44+rng()*85,heat:.55+rng()*.45});
                 };
                 for(const site of sites){
                     const [x,y,at]=site;
@@ -6991,10 +6991,10 @@
                 if(t>=d.duration-1e-7){this.finishCinematic();return;}
                 const emit=(x,y,kind,blast=false)=>{
                     const smoke=kind===1,spark=kind===2;
-                    const life=smoke?1.15+r()*.85:spark?.5+r()*1.25:.18+r()*.27;
-                    const angle=r()*Math.PI*2,speed=blast?15+r()*60:spark?24:5;
+                    const life=smoke?1.25+r()*.75:spark?.45+r()*.75:.14+r()*.15;
+                    const angle=r()*Math.PI*2,speed=blast?10+r()*38:spark?12:4;
                     d.trail.push({x,y,kind,life,left:life,vx:Math.cos(angle)*speed,
-                        vy:Math.sin(angle)*speed+(blast?0:smoke?24:spark?40:18),size:smoke?4+r()*5:spark?.16+r()*.28:1.4+r()*2.5});
+                        vy:Math.sin(angle)*speed+(blast?12:smoke?105:spark?125:62),size:smoke?3+r()*4:spark?.22+r()*.34:1+r()*1.5});
                 };
                 if(t>=d.beats[0]){
                     const at=d.beats.shift();
@@ -7009,12 +7009,13 @@
                             f.free=true;
                             for(let i=0;i<14;i++)emit(f.x,f.y,2,true);
                         }
-                        f.x+=dt*f.vx;f.vy+=dt*12;f.y+=dt*f.vy;
+                        // The camera tracks the main hull. Lighter shards fall behind it.
+                        f.x+=dt*f.vx;f.vy+=dt*2.4;f.y+=dt*f.vy;
                     }
-                    if(age>-.55 && age<1.12 && (f.span===40||age>=0)){
-                        emit(f.x,f.y,0);
-                        if(r()<.37)emit(f.x,f.y,1);
-                        if(r()<.33)emit(f.x,f.y,2);
+                    if(age>-.24 && age<f.life-.3 && (f.span===40||age>=0)){
+                        if(r()<.36)emit(f.x,f.y,0);
+                        if(r()<.3)emit(f.x,f.y,1);
+                        if(r()<.13)emit(f.x,f.y,2);
                     }
                 }
                 if(t<7.25){
@@ -7031,27 +7032,51 @@
                 const d=this.playerDeath,t=d.timer,w=this.width,h=this.height;
                 const clamp=x=>Math.max(0,Math.min(1,x));
                 const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
-                const pan=ease(t/2.5),close=ease((t-2.5)/4.7),fade=ease((t-8.6)/1.4);
-                const zoom=1+pan*(Math.min(w/103,h/138)-1)+close*Math.min(w/88,h/150);
+                const pan=ease(t/2.25),wide=ease((t-2.6)/5.2),fade=ease((t-9)/1);
+                const focus=Math.min(2.65,w/195,h/215);
+                const zoom=1+pan*(focus-1)-wide*(focus-Math.min(2,w/342,h/315));
                 c.save();
                 const edge=c.createRadialGradient(w*.5,h*.43,0,w*.5,h*.43,Math.hypot(w,h)*.62);
                 edge.addColorStop(0,'#03071344');edge.addColorStop(1,'#01020bf5');
                 c.fillStyle=edge;c.fillRect(0,0,w,h);
                 c.fillStyle='#01030a';c.fillRect(0,0,w,h*.075*pan);c.fillRect(0,h-h*.075*pan,w,h*.075*pan);
-                c.translate(d.x+(w*.5-d.x)*pan,d.y+(h*.425-d.y)*pan);
+                c.beginPath();c.rect(0,h*.075*pan,w,h*(1-.15*pan));c.clip();
+                c.translate(d.x+(w*(.47-.17*wide)-d.x)*pan,d.y+(h*(.45-.12*wide)-d.y)*pan);
                 c.scale(zoom,zoom);
-                c.rotate(d.bank*.24*(1-pan)+.12*Math.sin(t*1.7)*pan-.042*t);
+                c.rotate(d.bank*.24*(1-pan)-pan*(.82+.16*wide));
                 const glow=(tile,x,y,rx,ry)=>c.drawImage(tile,x-rx,y-ry,rx*2,ry*2);
                 for(const q of d.trail)if(q.kind===1){
                     const a=q.left/q.life,s=q.size*(1.45-a);
-                    c.globalAlpha=.32*a;glow(d.sprites[1],q.x,q.y,s,s*1.85);
+                    c.globalAlpha=.22*a;glow(d.sprites[1],q.x,q.y,s,s*2.8);
                 }
+                // Hot wakes stream downwind independently of each tumbling fragment.
+                c.save();c.globalCompositeOperation='lighter';
+                c.globalAlpha=.13*wide;
+                glow(d.sprites[0],0,63,142,210);
+                for(const f of d.parts){
+                    const age=t-f.at;
+                    if(age<=0||age>=f.life)continue;
+                    const heat=f.heat*clamp((f.life-age)*.82)*clamp(age*6)*(.89+.07*Math.sin(t*17+f.spin*5)+.04*Math.sin(t*31+f.at));
+                    const len=f.trailLength*clamp(age*1.5)*(.95+.05*Math.sin(t*14+f.spin));
+                    c.save();c.translate(f.x,f.y);c.rotate(Math.atan2(f.vx,128-f.vy));
+                    c.globalAlpha=heat*.42;glow(d.sprites[0],0,len*.32,5+f.heat*4,len*.48);
+                    const flame=c.createLinearGradient(0,0,0,len);
+                    flame.addColorStop(0,'#fffddb');flame.addColorStop(.12,'#ffbd54');
+                    flame.addColorStop(.48,'#ea60218a');flame.addColorStop(1,'#ff561000');
+                    c.globalAlpha=heat;c.fillStyle=flame;c.beginPath();
+                    c.moveTo(-1,0);c.quadraticCurveTo(-3,len*.18,0,len);
+                    c.quadraticCurveTo(3,len*.22,1,0);c.fill();
+                    glow(d.sprites[0],0,0,3+heat*6,6+heat*7);
+                    c.restore();
+                }
+                c.restore();
                 for(const f of d.parts){
                     const age=Math.max(0,t-f.at);
                     if(age>=f.life)continue;
-                    c.save();c.globalAlpha=clamp((f.life-age)*1.6);
+                    c.save();c.globalAlpha=clamp((f.life-age)*1.6)*(1-.7*ease(age/1.6));
                     c.translate(f.x,f.y);c.rotate(age*f.spin);
-                    c.scale(.17+.83*Math.abs(Math.cos(age*f.spin*.8)),1);
+                    const size=1-.68*ease(age/2.4);
+                    c.scale(size*(.17+.83*Math.abs(Math.cos(age*f.spin*.8))),size);
                     c.drawImage(f.image,-f.span/2-(f.dx||0),-f.span/2-(f.dy||0),f.span,f.span);
                     c.restore();
                 }
@@ -7059,7 +7084,7 @@
                 for(const q of d.trail){
                     if(q.kind===1)continue;
                     const a=q.left/q.life;c.globalAlpha=a;
-                    if(q.kind===0){c.globalAlpha=.46*a;glow(d.sprites[0],q.x,q.y,q.size*a,q.size*a*2.2);}
+                    if(q.kind===0){c.globalAlpha=.27*a;glow(d.sprites[0],q.x,q.y,q.size*a,q.size*a*2.2);}
                     else{
                         c.strokeStyle=a>.72?'#ffdc76':'#ff571c';c.lineWidth=q.size;
                         c.beginPath();c.moveTo(q.x,q.y);c.lineTo(q.x-q.vx*.047,q.y-q.vy*.047);c.stroke();
