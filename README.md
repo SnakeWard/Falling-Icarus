@@ -12,7 +12,7 @@ Choose Mortal, Guardian, Archangel or Seraphim. Higher difficulties add enemy ro
 
 Select Forever War on the title screen and choose a difficulty. The preflight hangar includes all parts, weapon choices, cosmetics and three orbs. This loadout is separate from Campaign and Evolve. Weapons start at level 1 each flight and retain earned XP when swapped. Matching orb weapons share their own progression.
 
-The flight continues after every boss without a repair stop. A Mega Boss appears every fifth encounter. The scenery blends independently of the battles. The enemy planner learns from formation survival, firing opportunities and broad movement habits during the flight.
+The flight continues after every boss without a repair stop. A Mega Boss appears every fifth encounter. The scenery fades into the next environment over six seconds just before each boss and stays there through the fight and the following waves. The enemy planner learns from formation survival, firing opportunities and broad movement habits during the flight.
 
 - Use the right-hand menu on desktop or open Loadout on smaller screens to swap weapons and change pilot control. C toggles between autopilot and full manual. Use WASD or arrows to fly and Space to fire in manual mode.
 - Tap or click falling capsules to collect them. Steering and firing manually bring rewards sooner. PTS adds score, XP grants 180 XP to each equipped weapon type and +½× adds 0.5 to the score multiplier for 25 seconds. Each stack expires independently.
