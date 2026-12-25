@@ -1646,11 +1646,15 @@
                     bend:.19+.23*random(),lobes:random()<.5?3:4,
                     depth:deep?.89+.11*random():.63+.21*random()};
             }
-            launch(round,wave,rows,formation){
+            pick(round,wave,rows,formation){
                 const route=this.plan(round,wave,rows,formation);
                 this.recent.unshift(route.kind);this.recent.length=Math.min(2,this.recent.length);
-                this.samples.push(route);
                 route.aliveSeconds=route.shots=route.time=0;
+                return route;
+            }
+            launch(round,wave,rows,formation){
+                const route=this.pick(round,wave,rows,formation);
+                this.samples.push(route);
                 return route;
             }
             learn(){
@@ -1670,6 +1674,91 @@
                 });
                 this.depthBias=Math.max(-.16,Math.min(.16,.35*this.depthBias+.65*depth/Math.max(1,n)));
                 this.samples=[];
+            }
+        }
+
+        // Each carrier owns a route. All carriers share only the run's arm history.
+        const LINK_PITCH=6;
+        function chainSpec(b){
+            const links=b.archetype.id==='mothership'?32:b.genes?26:b.mega?22:16;
+            const socket=b.radius*.72,collar=6;
+            return {links,socket,collar,max:socket+collar+links*LINK_PITCH};
+        }
+
+        class ArmPlanner extends FormationPlanner {
+            constructor(seed){
+                super(seed+'|arms');
+                this.serial=0;
+            }
+            finish(b){
+                const route=b.bays.route;
+                if(!route)return;
+                b.bays.route=null;
+                b.bays.pattern=null;
+                if(route.time<1)return;
+                // Compare live arm time and completed launches per available arm.
+                const uptime=route.aliveSeconds/route.time;
+                const output=Math.min(1,route.shots*2.5/route.time);
+                const score=.65*uptime+.35*output;
+                const k=route.kind;
+                this.weights[k]=.36*this.weights[k]+.64*(.38+1.24*score);
+                this.depthBias=Math.max(-.16,Math.min(.16,
+                    .65*this.depthBias+.35*(route.deep?1:-1)*(score-.5)));
+            }
+            select(b,round,rows){
+                this.finish(b);
+                const rig=b.bays;
+                const route=this.pick(round,++this.serial,rows,b.archetype.id+'|'+b.phase);
+                rig.route=route;
+                rig.phase=b.phase;
+                rig.pattern=ATTACK_PATTERNS[route.kind];
+                for(const h of b.hardpoints){
+                    h.orbitSpeed??=0;
+                    h.bendAngle??=0;
+                }
+            }
+            move(b,h,dt,open){
+                const rig=b.bays,r=rig.route,lane=h.index%2?1:-1;
+                const phase=Math.min(1.8,.74+.29*(b.phase-1));
+                const rate=rig.speed*r.tempo*(1+.18*(h.rank||0))*(b.chillTimer>0?.55:1);
+                const direction=rig.direction*r.reverse*(b.capital&&b.index%2?-1:1);
+                const speed=phase*rate*direction*(r.kind===0?lane:1);
+                // Ease through reversals. Keep the physical chain outside the hull.
+                h.orbitSpeed+=(speed-h.orbitSpeed)*(1-Math.exp(-dt*5));
+                h.angle+=dt*open*h.orbitSpeed;
+                const a=h.angle+r.offset*2*Math.PI+h.index*.43;
+                const amp=.19+r.bend*.52;
+                let reach=0,bend=0;
+                switch(r.kind){
+                    case 0: // Two counter-rotating rings.
+                        reach=lane*.29+.06*Math.sin(a*2);break;
+                    case 1: // Local figure eights carried around the hull.
+                        reach=amp*Math.cos(2*a);bend=.43*Math.sin(4*a);break;
+                    case 2: { // Staggered zigzags.
+                        const turn=2/Math.PI*Math.asin(Math.sin(3*a));
+                        reach=amp*turn;bend=.38*lane*turn;break;
+                    }
+                    case 3: // Three sweeping lobes.
+                        reach=amp*Math.sin(3*a);bend=.18*Math.cos(3*a);break;
+                    case 4: // Long outward dives and short retractions.
+                        reach=.65*Math.pow(.5+.5*Math.cos(r.lobes*a),3)-.19;
+                        bend=.14*Math.sin(r.lobes*a);break;
+                    case 5: // Successive arms weave behind the lead arm.
+                        reach=amp*Math.sin(a+h.index*1.7);
+                        bend=.44*Math.sin(a*2+h.index*1.2);break;
+                }
+                const ease=1-Math.exp(-dt*9);
+                h.bendAngle+=(bend-h.bendAngle)*ease;
+                const chain=rig.chain;
+                // A damped reel carries radial momentum through bends and direction changes.
+                const paid=Math.min(1,(b.capital?.36:.70)*(.58+.58*r.depth)*(1+reach));
+                const desired=chain.socket+chain.collar+open*paid*chain.links*LINK_PITCH;
+                h.reelSpeed+=((desired-h.arm)*105-14*h.reelSpeed)*dt;
+                h.arm+=h.reelSpeed*dt;
+                if(h.arm>=chain.max){h.arm=chain.max;h.reelSpeed=Math.min(0,h.reelSpeed);}
+                if(h.arm<chain.socket){h.arm=chain.socket;h.reelSpeed=Math.max(0,h.reelSpeed);}
+                const angle=h.angle+open*h.bendAngle;
+                return {x:b.x+Math.cos(angle)*h.arm*(.6+.4*r.width),y:b.y+Math.sin(angle)*h.arm};
             }
         }
 
@@ -3921,6 +4010,7 @@
                 this.dom.seedInput.value = seedText;
                 this.ladder = new LogicLadder(seedText);
                 this.routes=new FormationPlanner(seedText);
+                this.armRoutes=new ArmPlanner(seedText);
                 this.attackFormation=null;
                 this.runRng = mulberry32(hashSeed(seedText) ^ 0x51F15EED);
                 this.fxRng = mulberry32(hashSeed(seedText) ^ 0xC0FFEE11);
@@ -4817,6 +4907,7 @@
                 b.hp=b.hardpoints.reduce((sum,s)=>sum+s.hp,0);
                 this.summonShield(b);
                 if(ship.hp>0)return;
+                this.armRoutes.finish(ship);
                 for(const h of ship.hardpoints)h.dead=true;
                 ship.dead=true;
                 this.spawnBurst(ship.x,ship.y,def.accent,38);
@@ -4864,7 +4955,9 @@
                     const side=b.finalFormation?[0,1,-1][ship.index]:ship.index?1:-1;
                     const radius=b.finalFormation?Math.min(this.width*.34,Math.max(88,b.orbitRadius*1.35)):b.orbitRadius;
                     ship.x=b.x+side*radius*Math.cos(b.axis);
-                    ship.y=b.y+side*radius*Math.sin(b.axis);
+                    // Keep the lowest carrier within chain reach of the manual flight boundary.
+                    const vertical=Math.min(radius,this.height*.43-56+ship.bays.chain.max-b.y);
+                    ship.y=b.y+side*vertical*Math.sin(b.axis);
                     ship.vx=(ship.x-x)/dt;ship.vy=(ship.y-y)/dt;
                     ship.hitFlash=Math.max(0,ship.hitFlash-dt);
                     ship.corePulse=Math.max(0,ship.corePulse-dt*2);
@@ -4938,7 +5031,7 @@
                         x:b.x,y:b.y,vx:0,vy:0,hp,maxHp:hp,radius:10,hitFlash:0
                     }));
                 }
-                b.bays={time:0,cycle:0,cursor:0,timer:.28+(b.index||0)*.65,
+                b.bays={chain:chainSpec(b),time:0,cycle:0,cursor:0,timer:.28+(b.index||0)*.65,
                     name:BAY_NAMES[b.archetype.id],phase:0,
                     spares:[0,2,3,4][this.difficulty.rows-3],rebuilt:0,
                     speed:[1,1.22,1.48,1.78][this.difficulty.rows-3],
@@ -4946,7 +5039,7 @@
                 for(const h of b.hardpoints){
                     h.angle=Math.PI+2*Math.PI*h.index/b.hardpoints.length;
                     h.angle+=(Object.keys(BAY_NAMES).indexOf(b.archetype.id)%5)*.44;
-                    h.arm=b.radius*.84;
+                    h.arm=b.bays.chain.socket;h.reelSpeed=0;
                     h.charge=0;
                 }
             }
@@ -4970,7 +5063,7 @@
                     if(h.rebuild)continue;
                     const rank=++rig.rebuilt;
                     const next={...h,dead:false,hp:h.maxHp,x:b.x,y:b.y,vx:0,vy:0,hitFlash:0,
-                        arm:b.radius*.72,charge:0,burst:null,vent:0,rank,mark:null,launch:false};
+                        arm:rig.chain.socket,reelSpeed:0,orbitSpeed:0,bendAngle:0,recoil:0,charge:0,burst:null,vent:0,rank,mark:null,launch:false};
                     b.hardpoints[h.index]=next;
                     if(b.capital){
                         const targets=this.boss.targets;
@@ -4980,6 +5073,24 @@
                     this.spawnShockwave(b.x,b.y,b.archetype.accent,b.radius+16,.4);
                     this.showToast('ARM '+rank+' REBUILT • OVERDRIVE');
                 }
+            }
+
+            constrainArm(b,h,ceiling=Infinity){
+                const chain=b.bays.chain;
+                // Resolve recoil, a moving railgun anchor and the clearance plane together.
+                let dx=h.x-b.x,dy=h.y-b.y;
+                const dist=Math.hypot(dx,dy);
+                if(dist>chain.max){
+                    dx*=chain.max/dist;dy*=chain.max/dist;
+                    h.reelSpeed=Math.min(0,h.reelSpeed);
+                }
+                if(b.y+dy>ceiling){
+                    dy=Math.max(-chain.max,ceiling-b.y);
+                    const span=Math.sqrt(Math.max(0,chain.max**2-dy**2));
+                    dx=Math.max(-span,Math.min(span,dx));
+                }
+                h.x=b.x+dx;h.y=b.y+dy;
+                h.offsetX=dx;h.offsetY=dy;
             }
 
             updateBays(b,dt,entering){
@@ -4992,14 +5103,25 @@
                     rig.time+=dt*(b.chillTimer>0?.65:1);
                     if(active)this.rebuildArms(b,dt);
                 }
-                if(rig.phase!==phase){
-                    rig.phase=phase;
+                const live=b.hardpoints.filter(h=>!h.dead);
+                if(!live.length && !b.hardpoints.some(h=>h.rebuild>0)){
+                    this.armRoutes.finish(b);
+                    return;
+                }
+                if(rig.phase!==phase || !rig.route){
+                    this.armRoutes.select(b,this.round,this.difficulty.rows);
                     rig.timer=Math.min(.5,rig.timer);
                 }
                 const count=b.hardpoints.length;
                 const extension=Math.min(1,rig.time/1.05);
                 const open=extension*extension*(3-2*extension);
-                const live=b.hardpoints.filter(h=>!h.dead);
+                if(active){
+                    if(rig.route.time>=12 && live.length)this.armRoutes.select(b,this.round,this.difficulty.rows);
+                    if(rig.route.time<12){
+                        rig.route.time+=dt;
+                        rig.route.aliveSeconds+=dt*live.length/count;
+                    }
+                }
                 if(!live.length)return;
                 const prime=(h,launch,delay)=>{
                     h.launch=launch;
@@ -5020,34 +5142,26 @@
                     }
                 }
                 for(const h of live){
-                    const lane=h.index%2?1:-1,t=rig.time;
                     if(compact)h.hitFlash=Math.max(0,h.hitFlash-dt);
                     h.vent=Math.max(0,(h.vent||0)-dt);
-                    const spin=phase===1?.74:phase===2?-1.06:phase===3?1.32:phase===4?lane*1.46:-1.8;
                     const brake=b.archetype.id==='maw' && h.charge>0 && !h.launch;
                     const ox=h.x,oy=h.y;
                     if(!brake){
-                        h.angle+=dt*open*spin*rig.speed*rig.direction*(1+.18*(h.rank||0))*
-                            (compact&&b.index%2?-1:1)*(b.chillTimer>0?.55:1);
-                        const a=h.angle;
-                        const reach=compact?30:65;
-                        const travel=phase===2?-.32*Math.sin(a)**2:
-                            phase===3?.25*(2/Math.PI)*Math.asin(Math.sin(4*t+h.index*Math.PI)):
-                            phase===4?.29*lane:phase===5?.30*Math.sin(t*5+2*a):0;
-                        const desired=b.radius*.84+open*(b.radius*.16+reach*(1+travel));
-                        h.arm+=(desired-h.arm)*Math.min(1,dt*7);
-                        const x=Math.max(17,Math.min(this.width-17,b.x+Math.cos(a)*h.arm));
-                        const y=Math.min(this.height-82,b.y+Math.sin(a)*h.arm);
+                        const pos=this.armRoutes.move(b,h,dt,open);
+                        const x=Math.max(17,Math.min(this.width-17,pos.x));
+                        const y=entering?pos.y:Math.max(17,pos.y);
                         const ease=h.recoil?Math.min(1,dt*14):1;
                         h.x+=(x-h.x)*ease;h.y+=(y-h.y)*ease;
                         h.recoil=Math.max(0,(h.recoil||0)-dt);
                     }else h.recoil=.27;
-                    h.offsetX=h.x-b.x;h.offsetY=h.y-b.y;
+                    // Player position only limits descent. A braked railgun respects it too.
+                    this.constrainArm(b,h,Math.min(this.height-82,this.player.y-56));
                     h.vx=(h.x-ox)/dt;h.vy=(h.y-oy)/dt;
                     // Only scheduling pauses during a phase change. Finish committed shots.
                     if(h.charge>0){
                         h.charge=Math.max(0,h.charge-dt);
                         if(!h.charge){
+                            if(rig.route.time<12)rig.route.shots++;
                             if(h.launch)this.launchDiver(b,h);
                             else this.fireBay(b,h);
                             this.spawnBurst(h.x,h.y,b.archetype.accent,5);
@@ -6656,6 +6770,7 @@
             defeatBoss() {
                 const b = this.boss;
                 if (!b || this.state === 'cinematic') return;
+                this.armRoutes.finish(b);
                 b.hp = 0;
                 b.pendingAttack = null;
                 b.corePulse = 1;
@@ -6737,7 +6852,8 @@
                     b.y = d.y + Math.cos(d.timer * 17) * Math.min(3, d.timer);
                     for (const hp of b.hardpoints) {
                         hp.x = b.x + hp.offsetX;
-                        hp.y = b.y + hp.offsetY + Math.sin(this.elapsed * 3 + hp.side) * 3;
+                        hp.y = b.y + hp.offsetY;
+                        this.constrainArm(b,hp);
                     }
                 }
 
@@ -10181,10 +10297,16 @@
                     ctx.save();
                     ctx.translate(b.x,b.y);
                     ctx.rotate(Math.atan2(h.y-b.y,h.x-b.x));
-                    const length=Math.hypot(h.x-b.x,h.y-b.y)-6;
-                    const base=b.radius*.72;
-                    ctx.fillStyle='#080917';ctx.fillRect(base,-3,length-base,6);
-                    for(let x=length,i=0;x>base;x-=6,i++){
+                    const chain=b.bays.chain,base=chain.socket;
+                    const exposed=Math.max(0,Math.min(chain.links*LINK_PITCH,
+                        Math.hypot(h.x-b.x,h.y-b.y)-chain.collar-base));
+                    const length=base+exposed;
+                    const visible=Math.min(chain.links,Math.ceil(exposed/LINK_PITCH));
+                    // The last partial link disappears into the housing as the reel winds in.
+                    ctx.beginPath();ctx.rect(base,-6,exposed,12);ctx.clip();
+                    ctx.fillStyle='#080917';ctx.fillRect(base,-3,exposed,6);
+                    for(let i=0;i<visible;i++){
+                        const x=length-i*LINK_PITCH;
                         const height=i%2?1.4:3.4;
                         ctx.strokeStyle=i%2?'#dfbd7b':'#9ba9c6';
                         ctx.lineWidth=1.6;
@@ -10437,6 +10559,7 @@
                     sequence: [...game.gauntlet.sequence]
                 } : null,
                 wavePattern: game.boss?null:game.attackFormation?.name,
+                armPatterns: game.boss ? (game.boss.group?game.boss.hardpoints:[game.boss]).filter(b=>!b.dead).map(b=>b.bays.pattern) : [],
                 darkDivers:game.enemies.filter(e=>e.diver&&!e.dead).length,
                 hangars:game.boss?.targets.filter(h=>!h.capital&&!h.dead).length||0,
                 escorts: game.enemies.filter(e => !e.dead).length,
