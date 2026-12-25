@@ -13,7 +13,7 @@ export default {
     const board=env.HALL.getByName("global-v1");
     if(request.method==="GET" && !start){
       const tier=url.searchParams.get("tier") || "";
-      if(tier && !tiers.includes(tier))return error("Invalid difficulty");
+      if(!tiers.includes(tier))return error("Invalid difficulty");
       return json(await board.read(tier));
     }
     if(request.method!=="POST")return error("Method not allowed",405);
@@ -55,9 +55,7 @@ export class Hall extends DurableObject {
     return {token};
   }
   read(tier){
-    const where=tier?"WHERE tier=?":"";
-    return this.sql.exec("SELECT * FROM scores "+where+" ORDER BY score DESC,id LIMIT 100",
-      ...(tier?[tier]:[])).toArray();
+    return this.sql.exec("SELECT * FROM scores WHERE tier=? ORDER BY score DESC,id LIMIT 100",tier).toArray();
   }
   submit(token,name,score,round,tier){
     return this.ctx.storage.transactionSync(()=>{
@@ -71,10 +69,9 @@ export class Hall extends DurableObject {
         return {error:"Score or round outside the flight limits."};
       const [entry]=this.sql.exec("INSERT INTO scores(name,score,round,tier,evolve) VALUES(?,?,?,?,?) RETURNING id",
         name,score,round,tier,run.evolve).toArray();
-      const rank=this.read("").findIndex(row=>row.id===entry.id)+1;
       const tierRank=this.read(tier).findIndex(row=>row.id===entry.id)+1;
       this.sql.exec("DELETE FROM scores WHERE tier=? AND id NOT IN (SELECT id FROM scores WHERE tier=? ORDER BY score DESC,id LIMIT 100)",tier,tier);
-      const result={id:entry.id,rank,tierRank};
+      const result={id:entry.id,tierRank};
       this.sql.exec("UPDATE runs SET receipt=? WHERE token=?",JSON.stringify(result),token);
       return result;
     });

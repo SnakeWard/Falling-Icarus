@@ -14,7 +14,7 @@ The HTML file contains the game logic, styles, procedural graphics and sound eff
 
 ## Global scores
 
-Open Global Scores from the title screen. After a flight ends, choose Post score and enter a public callsign. Rankings show the top 100 flights overall and per difficulty. Ties favor the earlier submission. A star identifies flights started in Evolve.
+Open Global Scores from the title screen. After a flight ends, choose Post score and enter a public callsign. Each difficulty has its own top 100. The board opens on the selected difficulty and posts flights to the tier they were played on. Ties favor the earlier submission. A star identifies flights started in Evolve.
 
 The game runs offline, but shared scores require the Worker. Build the static files with the existing Cloudflare build command and run Wrangler from this repository root so it reads wrangler.jsonc.
 

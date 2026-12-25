@@ -1031,7 +1031,7 @@
                 <button id="hall-publish">Post score</button></div>
             </form>
             <nav><select id="hall-tier" aria-label="Difficulty filter">
-                <option value="">All difficulties</option><option>Mortal</option><option>Guardian</option><option>Archangel</option><option>Seraphim</option>
+                <option>Mortal</option><option>Guardian</option><option>Archangel</option><option>Seraphim</option>
             </select><button id="hall-refresh">Refresh</button></nav>
             <p id="hall-note" role="status"></p>
             <div class="hall-scroll"><table><thead><tr><th>#</th><th>Pilot</th><th>Difficulty</th><th>Rd</th><th>Score</th></tr></thead><tbody id="hall-list"></tbody></table></div>
@@ -1107,8 +1107,8 @@
                 baseCooldown:.69, baseDamage:37
             },
             pulse_laser: {
-                id:'pulse_laser', name:'Dawn Pulse Laser', short:'PULSE', tag:'SOLAR', color:'#67f8ff', cost:40,
-                desc:'Accelerating light spears. More penetration at L3 and L6. Four streams at L9.',
+                id:'pulse_laser', name:'Dawn Pulse Gatling', short:'PULSE', tag:'SOLAR', color:'#67f8ff', cost:40,
+                desc:'Rapid laser volleys. Release to vent or overheat for a forced cooldown. Higher levels fire, heat and cool faster.',
                 baseCooldown:.125, baseDamage:9
             },
             swarm: {
@@ -2996,6 +2996,8 @@
                     btn.onclick=()=>{
                         const showRun=btn.hasAttribute('data-final') && !!this.run;
                         this.entry.hidden=!showRun;
+                        const choice=document.querySelector('input[name="difficulty"]:checked');
+                        this.tier.value=showRun?this.run.tier:DIFFICULTIES[choice?.value||'guardian'].name;
                         this.panel.showModal();
                         this.load();
                     };
@@ -3031,7 +3033,7 @@
                 this.name.value=game.player.callsign||'ICARUS';
                 this.name.disabled=false;this.publish.disabled=!r.score;
                 this.status.textContent=r.score?r.score.toLocaleString()+' pts · '+r.tier+' · Round '+r.round+' · Public callsign':'Earn points to submit a score.';
-                this.tier.value='';
+                this.tier.value=r.tier;
             }
             async post(){
                 const r=this.run,name=this.name.value.trim();
@@ -3045,10 +3047,9 @@
                     const {token,score,round,tier}=r;
                     r.receipt=await this.request('scores',{token,name,score,round,tier});
                     if(r!==this.run)return;
-                    const {rank,tierRank}=r.receipt;
-                    this.status.textContent=rank?'Global #'+rank+'  ·  '+tier+' #'+tierRank:
-                        tierRank?tier+' #'+tierRank:'Flight complete · Outside the top 100';
-                    this.tier.value=rank?'':tier;
+                    const {tierRank}=r.receipt;
+                    this.status.textContent=tier+(tierRank?' #'+tierRank:' · Outside the top 100');
+                    this.tier.value=tier;
                     this.load(true);
                 }catch(e){
                     if(r!==this.run)return;
@@ -3058,6 +3059,7 @@
             }
             async load(reveal=false){
                 const seq=++this.seq;
+                document.getElementById('hall-heading').textContent='♛ '+this.tier.value+' Scores';
                 this.list.replaceChildren();this.note.textContent='Loading scores…';
                 try{
                     const rows=await this.request('scores?tier='+encodeURIComponent(this.tier.value));
@@ -5817,6 +5819,8 @@
                     if (mode.manualSteering) p.aiState = firing && target ? 'OVERRIDE FIRE' : 'FULL OVERRIDE';
                     else p.aiState = firing && target ? 'MANUAL FIRE' : (target ? 'GUNNERY READY' : 'GUNNERY SCAN');
                 }
+                this.ventPulse(p.primary,dt);
+                for(const orb of p.orbs)this.ventPulse(orb,dt);
                 if (!mode.manualFiring || firing) this.updateWeaponSystems(dt, target);
             }
 
@@ -5865,6 +5869,26 @@
                 p.bank += (targetBank - p.bank) * Math.min(1, dt * 12);
             }
 
+            // Each mount vents independently, even with the trigger released.
+            ventPulse(mount,dt){
+                if(!mount.heat)return;
+                if(mount.ventDelay>0){
+                    const wait=Math.min(dt,mount.ventDelay);
+                    mount.ventDelay-=wait;dt-=wait;
+                }
+                mount.heat=Math.max(0,mount.heat-dt/mount.ventTime);
+                if(!mount.heat)mount.hot=false;
+            }
+
+            chargePulse(mount,level){
+                const growth=gunStats('pulse_laser',level).growth;
+                mount.heat=Math.min(1,(mount.heat||0)+.05+.026*growth);
+                mount.ventTime=1.55-.95*growth;
+                mount.hot=mount.heat>=1;
+                mount.ventDelay=mount.hot?0:.32;
+                if(mount.hot)mount.cooldown=0;
+            }
+
             updateWeaponSystems(dt, target) {
                 const p = this.player;
                 const c = p.computed;
@@ -5877,12 +5901,14 @@
 
                 // A) Primary Weapon
                 const priCfg = PRIMARY_WEAPONS[p.primary.id];
-                p.primary.cooldown -= dt * fireRateMult;
-                if (p.primary.cooldown <= 0) {
+                const locked=priCfg.id==='pulse_laser' && p.primary.hot;
+                if(!locked)p.primary.cooldown -= dt * fireRateMult;
+                if (!locked && p.primary.cooldown <= 0) {
                     const lvlFactor = weaponPower(p.primary.level,.28);
                     const dmg = priCfg.baseDamage * lvlFactor * dmgMult;
                     p.primary.cooldown = nextVolley(priCfg,p.primary.level,p.primary.cooldown);
                     this.firePrimaryWeapon(p.primary.id, p.primary.level, dmg, isOverpowered, target);
+                    if(priCfg.id==='pulse_laser')this.chargePulse(p.primary,p.primary.level);
                     if(target)this.trainWeapon(priCfg,false,fireRateMult);
                 }
 
@@ -5901,6 +5927,7 @@
                 for (let i = 0; i < p.orbs.length; i++) {
                     const orb = p.orbs[i];
                     const orbCfg = ORB_WEAPONS[orb.weaponId];
+                    if(orb.weaponId==='pulse_laser' && orb.hot)continue;
                     orb.cooldown -= dt * fireRateMult * c.orbMult;
                     if (orb.cooldown <= 0) {
                         const angle = p.orbAngle + (i * Math.PI * 2) / p.orbs.length;
@@ -5913,6 +5940,7 @@
                         orb.cooldown=nextVolley(orbCfg,level,orb.cooldown,true);
                         if(heavy) this.firePrimaryWeapon(orb.weaponId,level,orbDmg,isOverpowered,orbTarget,{x:ox,y:oy-4});
                         else this.fireSecondaryOrOrbWeapon(orb.weaponId,level,orbDmg,isOverpowered,ox,oy-4,orbTarget,true);
+                        if(orb.weaponId==='pulse_laser')this.chargePulse(orb,level);
                         if(orbTarget)this.trainWeapon(orbCfg,true,fireRateMult*c.orbMult);
                     }
                 }
@@ -8312,6 +8340,7 @@
                 }
 
                 this.drawPlayer(ctx, this.player);
+                this.drawPulseHeat(ctx,this.player);
 
                 for (const pt of this.particles) {
                     const ratio = Math.max(0, pt.life / (pt.maxLife || 0.6));
@@ -9352,6 +9381,29 @@
                     ctx.fillRect(-3.4, -0.7, 6.8, 1.4);
                 }
                 ctx.restore();
+            }
+
+            drawPulseHeat(ctx,p){
+                const meter=(mount,x,y,w)=>{
+                    if(!mount.heat)return;
+                    ctx.save();
+                    ctx.translate(Math.max(w/2+3,Math.min(this.width-w/2-3,x)),Math.min(this.height-7,y));
+                    ctx.fillStyle='#030817';ctx.fillRect(-w/2-1,-1,w+2,5);
+                    ctx.fillStyle=mount.hot?'#ff5375':mount.heat>.72?'#ffbb52':'#67f8ff';
+                    ctx.fillRect(-w/2,0,w*mount.heat,3);
+                    if(w>30 && mount.hot){
+                        ctx.font='bold 10px monospace';ctx.textAlign='center';
+                        ctx.strokeStyle='#050815';ctx.lineWidth=3;
+                        ctx.strokeText('VENTING',0,-4);ctx.fillText('VENTING',0,-4);
+                    }
+                    ctx.restore();
+                };
+                if(p.primary.id==='pulse_laser')meter(p.primary,p.x,p.y+39,48);
+                for(let i=0;i<p.orbs.length;i++){
+                    const o=p.orbs[i];if(o.weaponId!=='pulse_laser')continue;
+                    const a=p.orbAngle+i*2*Math.PI/p.orbs.length;
+                    meter(o,p.x+36*Math.cos(a),p.y+20*Math.sin(a)+10,16);
+                }
             }
 
             drawPlayer(ctx, p) {
