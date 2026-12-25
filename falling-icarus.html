@@ -4895,7 +4895,6 @@
                 }
                 if(rig.phase!==phase){
                     rig.phase=phase;
-                    for(const h of b.hardpoints){h.charge=0;h.burst=null;}
                     rig.timer=Math.min(.5,rig.timer);
                 }
                 const count=b.hardpoints.length;
@@ -4946,7 +4945,7 @@
                     }else h.recoil=.27;
                     h.offsetX=h.x-b.x;h.offsetY=h.y-b.y;
                     h.vx=(h.x-ox)/dt;h.vy=(h.y-oy)/dt;
-                    if(!active){h.charge=0;h.burst=null;continue;}
+                    // Only scheduling pauses during a phase change. Finish committed shots.
                     if(h.charge>0){
                         h.charge=Math.max(0,h.charge-dt);
                         if(!h.charge){
@@ -6522,17 +6521,14 @@
                     b.wardActive = false;
                 }
                 b.transitionTimer = 1.55;
-                b.pendingAttack = null;
                 b.attackTimer = 1.0;
                 b.attackName = 'RECONFIGURING';
                 b.corePulse = 1;
-                this.enemyBullets = [];
-                this.hazards = [];
                 this.spawnBurst(b.x, b.y, b.archetype.accent, 40);
                 this.spawnShockwave(b.x, b.y, b.archetype.color, 150, 0.9);
                 this.spawnShockwave(b.x, b.y, '#ffffff', 105, 0.65);
-                this.shake = Math.max(this.shake, 12);
-                this.screenFlash = 0.48;
+                this.shake = Math.max(this.shake, 5);
+                this.screenFlash = 0.22;
                 this.screenFlashColor = b.archetype.accent;
                 this.hitStop = Math.max(this.hitStop, 0.085);
                 this.sound.playBossPhase(newPhase);
@@ -6621,7 +6617,7 @@
 
                 this.spawnBurst(b.x, b.y, b.archetype.color, 48);
                 this.spawnShockwave(b.x, b.y, b.archetype.accent, 115, 0.75);
-                this.shake = 16;
+                this.shake = 4;
                 this.screenFlash = 0.72;
                 this.screenFlashColor = b.archetype.accent;
                 this.hitStop = 0.14;
@@ -7207,14 +7203,15 @@
                             b.transitionTimer = 0;
                             b.attackTimer = 0.55;
                         }
-                    } else if (b.pendingAttack) {
+                    }
+                    if (b.pendingAttack) {
                         b.pendingAttack.timer -= dt;
                         if (b.pendingAttack.timer <= 0) {
                             const attack = b.pendingAttack;
                             b.pendingAttack = null;
                             this.executeBossAttack(b, attack);
                         }
-                    } else {
+                    } else if (b.transitionTimer <= 0) {
                         b.attackTimer -= dt * this.difficulty.fire * this.currentRung.fireScale * speedMult;
                         if (b.attackTimer <= 0) this.prepareBossAttack(b);
                     }
@@ -7297,6 +7294,7 @@
                 const warningByKind = { fan: 0.68, spiral: 0.72, salvo: 0.82, twin: 0.65, ring: 0.90, wall: 1.05, lanes: 1.02, blast: 1.08, cross: 0.78, rain: 0.92, drones: 1.10 };
                 const attack = {
                     ...protocol,
+                    phase: b.phase, // Resolve the pattern that was telegraphed.
                     timer: warningByKind[protocol.kind] || 0.8,
                     duration: warningByKind[protocol.kind] || 0.8,
                     targetX: this.player.x,
@@ -7361,7 +7359,7 @@
             }
 
             executeBossAttack(b, attack) {
-                const phase = b.phase;
+                const phase = attack.phase ?? b.phase;
                 const mega = b.mega;
                 const phaseSpeed = 1 + Math.min(0.32, (phase - 1) * 0.075);
                 const spd = (142 + this.round * 7) * phaseSpeed * (mega ? 0.94 : 1);
@@ -8101,9 +8099,14 @@
                 }
                 if (this.bossDeath) {
                     const d = this.bossDeath;
-                    const zoomIn = Math.min(1, d.timer / Math.max(0.1, d.collapseStart));
+                    // Begin with the gameplay camera and settle before the core collapses.
+                    const panT = Math.min(1, d.timer / Math.min(1.4, d.collapseStart));
+                    const pan = panT * panT * (3 - 2 * panT);
+                    const zoomT = Math.min(1, d.timer / d.collapseStart);
+                    const zoomIn = zoomT * zoomT * (3 - 2 * zoomT);
                     const zoom = 1 + zoomIn * (d.archetype.id === 'mothership' ? 0.20 : 0.16) - (d.finalBlast ? Math.min(0.035, (d.timer - d.finalBlastAt) * 0.025) : 0);
-                    ctx.translate(this.width / 2, this.height * 0.43);
+                    ctx.translate(d.x + (this.width / 2 - d.x) * pan,
+                                  d.y + (this.height * 0.43 - d.y) * pan);
                     ctx.scale(zoom, zoom);
                     ctx.translate(-d.x, -d.y);
                 }
