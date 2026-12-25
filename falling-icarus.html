@@ -623,6 +623,36 @@
         #run-mode {background:#12152a;border:1px solid #816841;border-radius:4px;padding:6px 9px;color:#ffe8af;font:13px Georgia,serif;cursor:pointer}
         #run-mode:disabled {cursor:default;opacity:.8}
         @media(max-height:730px){#screen-title .ascension{height:108px}#screen-title .launch-tip{margin-top:5px}}
+
+        #war-kit{position:fixed;left:calc(50% + 302px);top:50%;transform:translateY(-50%);width:202px;z-index:34;color:#dbeafe;font:12px system-ui}
+        #war-kit[hidden],.war-run #btn-hangar-repair,.war-run div:has(>#hangar-scrap){display:none!important}
+        #war-kit section,#war-toggle{background:linear-gradient(150deg,#18233a,#070a18 70%);border:1px solid #8d7955;border-radius:13px;padding:14px;box-shadow:0 10px 35px #01041599}
+        #war-kit section{max-height:85dvh;overflow:auto}
+        #war-kit strong{font:small-caps bold 19px Georgia;color:#ffe0a3}
+        #war-kit label{display:block;margin-top:9px;color:#95cfdc;font-weight:600;font-size:10px;letter-spacing:.09em;text-transform:uppercase}
+        #war-kit select{display:block;width:100%;padding:7px 4px;background:#0a1123;color:#fff;border:1px solid #344463;border-radius:6px;font:12px system-ui;margin-top:3px}
+        #war-kit small{display:block;font:11px/1.5 system-ui;color:#cbd5e1;margin-top:10px}
+        #war-toggle{display:none}
+        @media(max-width:1030px){
+            #war-kit{left:auto;right:9px;top:27%;transform:none;width:auto}
+            #war-kit section{width:min(265px,85vw);max-height:55dvh;padding:9px 12px}
+            #war-selects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+            #war-kit label{margin-top:4px}
+            #war-kit select{padding:6px 2px;font-size:11px}
+            #war-kit select{letter-spacing:0}
+            #war-kit small{font-size:10px;margin-top:5px}
+            #war-kit strong{font-size:15px}
+            #war-kit #war-stats{display:none}
+            .war-run #active-weapons-bar>span{font-size:8px;padding:3px 2px}
+            .war-run #active-buffs-bar{max-width:38%;flex-wrap:wrap}
+            .war-run #hangar-tabs .hangar-tab{font-size:8px}
+            .war-run #hangar-intel span{font-size:9px}
+            @media(max-height:535px){#war-kit{top:14%}#war-kit section{max-height:70dvh}}
+            #war-kit:not(.expanded) section{display:none}
+            #war-toggle{display:block;margin-left:auto;padding:7px 10px;color:#ffdc94}
+        }
+        .war-run #hud-ai-badge{max-width:76px;overflow:hidden;text-overflow:ellipsis}
+        @media(max-width:420px){.war-run #hud-ai-badge{display:none}}
     </style>
 </head>
 <body>
@@ -644,13 +674,18 @@
         <div class="wl-status" id="wing-loader-status">UNFOLDING WINGS</div>
     </div>
     <!-- Main Centered Mobile-First Game Shell -->
+    <aside id="war-kit" hidden>
+        <button id="war-toggle" type="button" aria-expanded="false">⚙ Loadout</button>
+        <section><strong>Forever War</strong><div id="war-selects"></div>
+        <small id="war-stats"></small><small>Tap PTS for score, XP for active weapons and +½× for a 25s stack. Switch pilot with C.</small></section>
+    </aside>
     <div id="game-shell">
         <!-- Top HUD Bar -->
         <header class="hud-glass rounded-2xl px-3 py-2 flex flex-col gap-1.5 shrink-0">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 min-w-0">
                     <span class="font-display text-xs sm:text-sm font-extrabold tracking-wider text-amber-400 whitespace-nowrap">
-                        RND <span id="hud-round">1</span>
+                        <span id="flight-label">RND</span> <span id="hud-round">1</span>
                     </span>
                     <span id="hud-clock" class="hidden">1:00</span>
                     <span id="hud-ai-badge" class="px-2 py-0.5 rounded-full bg-cyan-950/80 border border-cyan-500/40 text-[10px] font-bold tracking-wider text-cyan-300 whitespace-nowrap">
@@ -828,9 +863,9 @@
                 <h1><span>FALLING</span>ICARUS</h1>
                 <div class="vow">✦ &nbsp; CELESTIAL WAR &nbsp; ✦</div>
                 <label class="mode-pick">FLIGHT MODE
-                    <select id="run-mode" disabled>
+                    <select id="run-mode">
                         <option value="campaign">Campaign • Round 1</option>
-                        <option value="evolve">Evolve • Clear 20</option>
+                        <option value="evolve">Evolve • Clear 20</option><option value="war">Forever War • Endless</option>
                     </select>
                 </label>
                 <fieldset id="difficulty">
@@ -846,7 +881,7 @@
                 </div>
                 <button id="btn-start" type="button">✦ &nbsp; ENTER HANGAR &nbsp; ✦</button>
                 <button data-hall type="button">♛ Global Scores</button>
-                <p class="launch-tip">Tap capsules for shields, buffs and Scrap.<br><span id="mode-tip">Clear round 10 for manual controls and 20 for Evolve.</span></p>
+                <p class="launch-tip"><span id="supply-tip">Tap capsules for shields, buffs and Scrap.</span><br><span id="mode-tip">Clear round 10 for manual controls and 20 for Evolve.</span></p>
             </section>
 
             <!-- Between-Round Modular Ship Hangar -->
@@ -1636,13 +1671,14 @@
             }
             plan(round,wave,rows,formation){
                 const random=mulberry32(hashSeed([this.seed,round,wave,rows,formation].join('|')));
-                const weights=this.weights.map((v,i)=>this.recent.includes(i)?0:v);
+                const weights=this.weights.map((v,i)=>this.recent.includes(i)?0:
+                    Math.pow(v,1+2*(this.insight||0))*([1,4,5].includes(i)?1+2*(this.sweepBias||0):1));
                 let pick=random()*weights.reduce((a,b)=>a+b,0);
                 let kind=weights.findIndex(v=>(pick-=v)<0);
                 if(kind<0)kind=weights.findLastIndex(v=>v>0);
-                const deep=random()<.32+.07*(rows-3)+this.depthBias;
+                const deep=random()<.32+.07*(rows-3)+this.depthBias+.12*(this.insight||0);
                 return {kind,deep,reverse:random()<.5?1:-1,offset:random(),
-                    width:.79+.21*random(),lean:random()*2-1,tempo:.93+.14*random(),
+                    width:Math.min(1,.79+.21*random()+.13*(this.sweepBias||0)),lean:random()*2-1,tempo:(.93+.14*random())*(1+.19*(this.insight||0)),
                     bend:.19+.23*random(),lobes:random()<.5?3:4,
                     depth:deep?.89+.11*random():.63+.21*random()};
             }
@@ -2416,6 +2452,9 @@
 
         // --- 7. In-Flight Tactical Capsule Metadata (No mid-combat menus; Ship/Weapon choices happen in Hangar) ---
         const POWERUP_META = {
+            points:{label:'PTS',color:'#fcd34d',name:'Score'},
+            boost:{label:'+½×',color:'#f9a8d4',name:'Score stack'},
+            xp:{label:'XP',color:'#6ee7b7',name:'Equipped weapon XP'},
             shield:    { label: 'SHD', color: '#22d3ee', name: 'Aegis Shield' },
             rapid:     { label: 'RPD', color: '#fbbf24', name: 'Rapid Fire' },
             overpower: { label: 'PWR', color: '#fb923c', name: 'Solar Overpower' },
@@ -2647,6 +2686,86 @@
                     shader((i+.5)/w*2-1,(j+.5)/h*2-1,pixels,4*(j*w+i));
                 images.push({w,h,pixels});
             }
+            if(theme>=8){
+                // Seeded emission, extinction and dust. The atlas is baked once per visit.
+                const tint=palette[0],offset=17*random();
+                raster(600,720,(x,y,o,i)=>{
+                    const f=fbm(3*x+offset,3*y,5),g=fbm(6*x+f*2,6*y+offset,7);
+                    const grain=noise(x*467,y*522)-.5;
+                    let power=.09+.52*g**3+grain*.028,heat=0,blue=0;
+                    if(theme===8){
+                        // Backlit molecular columns with wind-eroded rims.
+                        const u=x-y*.23+(g-.5)*.38,v=y+(f-.5)*.52;
+                        let edge=2;
+                        for(const [cx,tip,w] of [[-.64,-.31,.14],[-.2,-.65,.17],[.26,-.14,.12],[.66,.18,.16]]){
+                            const h=Math.max(0,v-tip);
+                            edge=Math.min(edge,Math.hypot((u-cx+.04*Math.sin(7*v))/(w+.08*h),Math.min(0,v-tip)/.2)-1);
+                        }
+                        const light=Math.exp(-Math.abs(edge)*6);
+                        power+=(edge<0?.11:.93)*(.34+g)*(.88-.35*y);
+                        heat=light*(70+155*g)+(edge<0?g**3*125:0);
+                        blue=light*24;
+                    }
+                    if(theme===16||theme===13){
+                        const u=x+.08,v=y+.12,r=Math.hypot(u,v),a=Math.atan2(v,u);
+                        if(theme===16){
+                            const lane=.5+.5*Math.cos(3*a+9*Math.log(.1+r)+f*4);
+                            const dust=sat(.75+3*(g-.53));
+                            power+=Math.exp(-r*2.2)*(.2+lane**2*2)*dust;
+                            heat=240*Math.exp(-r*6)+100*Math.exp(-r*2)*dust;
+                            blue=120*lane**3*g;
+                        }else{
+                            const shell=r+(g-.5)*.32+.04*Math.sin(7*a+3*f);
+                            heat=195*Math.exp(-Math.abs(shell-.62)*24)*(.32+g);
+                            power+=Math.exp(-Math.abs(shell-.74)*19)*1.3+Math.exp(-r*6);
+                            blue=60*Math.exp(-Math.abs(shell-.48)*35);
+                        }
+                    }
+                    const star=random()>(theme===16?.978:.9984)?random()**3*178:0;
+                    o[i]=4+tint[0]*power+heat+star;
+                    o[i+1]=7+tint[1]*power+heat*.51+star*.93;
+                    o[i+2]=17+tint[2]*power+heat*.17+blue+star*.9;
+                    o[i+3]=(theme===13||theme===16)?255*sat((1-Math.max(Math.abs(x),Math.abs(y)))*7):255;
+                });
+                if([9,11,12,15,17].includes(theme)){
+                    const sun=theme===9||theme===11;
+                    raster(640,640,(x,y,o,i)=>{
+                        const r=Math.hypot(x,y);
+                        if(r>1)return;
+                        const z=Math.sqrt(1-r*r),u=5*Math.atan2(x,z),v=5*Math.asin(y);
+                        const f=fbm(u,v,5),n=fbm(4*u+3*f,4*v+f,6);
+                        const light=.09+.91*sat(-.74*x-.49*y+.45*z);
+                        if(sun){
+                            const p=(.42+n*n*1.6+.22*f+noise(140*x,140*y)*.16)*(.6+.4*z);
+                            o[i]=235*p+52;o[i+1]=156*p*p+24;o[i+2]=73*p**3;
+                        }else if(theme===12){
+                            const b=fbm(u*.3,6*v+2*f+.31*Math.sin(u),6);
+                            const p=light*(.4+1.18*b+.07*Math.sin(28*v+3*f));
+                            o[i]=215*p;o[i+1]=160*p;o[i+2]=124*p+32*light;
+                        }else{
+                            const crack=Math.exp(-Math.abs(f+.14*n-.58)*130);
+                            if(theme===17){
+                                const p=light*(.35+n+.4*f);
+                                o[i]=110*p;o[i+1]=210*p+54*crack;o[i+2]=251*p+86*crack;
+                            }else{
+                                const p=(.2+light)*(n**2+.7*f);
+                                o[i]=120*p+255*crack;o[i+1]=98*p+67*crack;o[i+2]=105*p;
+                            }
+                        }
+                        o[i+3]=255;
+                    });
+                }
+                if(theme===11){
+                    const {w,h,pixels:source}=images[1],pixels=source.slice();
+                    for(let i=0;i<pixels.length;i+=4){
+                        pixels[i]=source[i+1]*.92;
+                        pixels[i+1]=source[i]*.79;
+                        pixels[i+2]=source[i]*1.18;
+                    }
+                    images.push({w,h,pixels});
+                }
+                return images;
+            }
             if(theme===0){
                 const worlds=[
                     [[10,43,106],[67,112,83],[202,177,129],[68,170,255]],
@@ -2820,12 +2939,21 @@
             ['Jade Tempest',[12,127,114],[157,237,185]],
             ['Amber Shroud',[136,51,25],[255,204,94]]
         ];
-        function sector(round){
-            const special={5:'Ember Caldera',10:'Sapphire Atolls',15:'Aurora Glacier',20:'The Fold'}[round];
-            if(special)return {theme:3+round/5,cycle:0,palette:[],name:special};
-            const theme=(round-1)%4,cycle=Math.floor((round-1)/4);
-            const palette=CLOUD_PALETTES[cycle%CLOUD_PALETTES.length];
-            return {theme,cycle,palette,name:['Planetfall','Event Horizon',palette[0],'Shattered Belt'][theme]};
+        const SKY_NAMES=['Planetfall','Event Horizon','','Shattered Belt','Ember Caldera',
+            'Sapphire Atolls','Aurora Glacier','The Fold','Stellar Nursery','Dying Sun',
+            'Cathedral Graveyard','Binary Star System','Planetary Rings','Supernova Remnant',
+            'The Celestial Gate','Shattered World','Galactic Core','The Frozen Abyss'];
+        const SKY_TINTS=[[48,125,159],[150,40,19],[85,62,127],[80,56,144],[82,102,149],
+            [26,122,187],[45,88,126],[116,43,29],[164,108,67],[31,117,168]];
+        const FLIGHT_SKIES=[0,8,12,9,15,10,3,17,11,2,13,16,1,14];
+        const WAR_SKIES=[8,11,9,15,4,3,10,12,5,17,6,2,13,16,1,14,7,0];
+        function sector(round,override){
+            const special={5:4,10:5,15:6,20:7}[round];
+            const index=round-1-Math.min(4,Math.floor((round-1)/5));
+            const theme=override??special??FLIGHT_SKIES[index%FLIGHT_SKIES.length];
+            const cycle=override===undefined?Math.floor(index/FLIGHT_SKIES.length):Math.floor(round/WAR_SKIES.length);
+            const palette=theme>=8?[null,SKY_TINTS[theme-8]]:CLOUD_PALETTES[cycle%CLOUD_PALETTES.length];
+            return {theme,cycle,palette,name:SKY_NAMES[theme]||palette[0]};
         }
 
         class SpaceScene {
@@ -2834,12 +2962,13 @@
                 this.dust=[];
                 this.job=0;
             }
-            prepare(seed,round){
-                const key=seed+'|'+round;
+            prepare(seed,round,override){
+                const key=seed+'|'+round+(override===undefined?'':'|'+override);
                 if(this.key===key)return;
                 this.key=key;
-                Object.assign(this,sector(round));
+                Object.assign(this,sector(round,override));
                 const token=++this.job,hash=hashSeed('sky|'+key),rng=mulberry32(hash);
+                this.travel=0;this.energy=0;this.variant=(hash%628)/100;this.ruins=null;
                 this.time=0;this.distance=0;this.images=[];
                 this.swirl=0;this.orbitTravel=0;this.spin=0;this.twist=0;this.drive=0;
                 const orbit=mulberry32(hash^0x47c95a);
@@ -2894,6 +3023,12 @@
                 this.time+=dt;
                 const speed=this.reduced?1:1+(warp-1)*.74;
                 this.distance+=dt*speed;
+                if(this.theme>=8){
+                    const target=bossActive&&!this.reduced?.3+.7*(phase-1)/Math.max(1,maxPhase-1):0;
+                    this.energy+=(target-this.energy)*(1-Math.exp(-dt*1.4));
+                    this.travel+=dt*(this.reduced?.16:1+this.energy*1.8+.15*(speed-1));
+                    return;
+                }
                 if(this.theme>=4){
                     // Integrate speed so phase changes never jump the camera forward.
                     const engage=bossActive&&!this.reduced;
@@ -2916,6 +3051,17 @@
                 const tilt=-.29+.13*Math.sin(t*.17);
                 ctx.save();
                 ctx.fillStyle='#030615';ctx.fillRect(0,0,w,h);
+                if(theme>=8){
+                    ctx.save();this.cosmos(ctx,w,h);ctx.restore();
+                    // Keep the bright rims below the contrast of live weapon fire.
+                    // Keep gold tracers visible against hot stellar surfaces.
+                    if(this.theme===9||this.theme===16){
+                        ctx.fillStyle='#08071d46';ctx.fillRect(0,0,w,h);
+                    }
+                    const shade=ctx.createLinearGradient(0,0,0,h);
+                    shade.addColorStop(0,'#03051742');shade.addColorStop(.7,'#03051570');shade.addColorStop(1,'#030515a3');
+                    ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);ctx.restore();return;
+                }
                 if(theme>=4){
                     if(theme===7)this.wormhole(ctx,w,h,d);
                     else this.atmosphere(ctx,w,h,this.orbitTravel);
@@ -2954,6 +3100,251 @@
                     if(theme===3)this.rocks(ctx,w,h,size,d);
                 }
                 ctx.restore();
+            }
+
+            cosmos(c,w,h){
+                if(!this.images.length)return;
+                const id=this.theme,s=Math.min(w,h),t=this.travel,phase=this.variant;
+                const a=t*.045+phase,pi=Math.PI,full=2*pi;
+                const glow=(x,y,r,color,alpha=1)=>{
+                    const g=c.createRadialGradient(x,y,0,x,y,r);
+                    g.addColorStop(0,color);g.addColorStop(.27,color+'77');g.addColorStop(1,color+'00');
+                    c.save();c.globalCompositeOperation='lighter';c.globalAlpha=alpha;
+                    c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);c.restore();
+                };
+                const star=(x,y,r,color)=>{
+                    glow(x,y,r*6,color,.66);glow(x,y,r*2,'#fff4d1');
+                    c.fillStyle='#fff6da';c.beginPath();c.arc(x,y,r*.44,0,full);c.fill();
+                    c.save();c.translate(x,y);c.scale(1,.037);glow(0,0,r*10,color);c.restore();
+                };
+                const sphere=(r,spin,index=1)=>{
+                    c.save();c.rotate(spin);c.drawImage(this.images[index],-r,-r,2*r,2*r);c.restore();
+                };
+                const centerX=w*(.47+.055*Math.sin(a)),centerY=h*(.4+.045*Math.cos(a));
+                const rotating=id===13||id===16;
+                c.save();
+                if(rotating){
+                    c.translate(centerX,centerY);
+                    if(id===16){c.rotate(-.47);c.scale(1,.69);}
+                    c.rotate(t*(id===16?.016:-.009));
+                    const size=s*(id===16?1.35:.73);
+                    c.drawImage(this.images[0],-.92*size,-.88*size,2*size,2*size);
+                }else c.drawImage(this.images[0],-w*.08+w*.065*Math.sin(a),-h*.09+h*.08*Math.cos(a),w*1.16,h*1.18);
+                c.restore();
+                for(const p of this.dust){
+                    c.globalAlpha=p.light*(.65+.35*Math.sin(t*.7+p.x*79));
+                    c.fillStyle='#e2f6ff';c.fillRect(p.x*w,((p.y+t*.002)%1)*h,p.size,p.size);
+                }
+                c.globalAlpha=1;
+                if(id===8){
+                    for(let i=0;i<16;i++){
+                        const p=this.dust[60+i],x=w*(p.x+.065*Math.sin(a)),y=h*(p.y*.72+.08*Math.cos(a));
+                        star(x,y,(i<4?4:1.6)*(.9+.25*Math.sin(a*8+i)),i%2?'#ffb069':'#87dbff');
+                    }
+                }else if(id===9){
+                    const r=s*.77;
+                    c.translate(w*.12,h*.49+r*.76);c.rotate(-.37);
+                    glow(0,0,r*1.47,'#ff4716');
+                    c.save();c.rotate(t*.028);
+                    for(let i=0;i<28;i++){
+                        const p=this.dust[i],u=.5+.5*Math.sin(t*.35+i*13);
+                        c.rotate(full/28);
+                        const height=r*(.05+.25*p.y*u)*(1+.42*this.energy);
+                        c.beginPath();c.moveTo(-r*.085,-r*.96);
+                        c.bezierCurveTo(-r*.29,-r-height,r*.18,-r-height,r*.075,-r*.96);
+                        c.strokeStyle='#f3431255';c.lineWidth=6;c.stroke();
+                        c.strokeStyle='#ffa131';c.lineWidth=1.3;c.stroke();
+                    }
+                    c.restore();
+                    sphere(r,t*.018);c.beginPath();c.arc(0,0,r,0,full);c.strokeStyle='#ffb659';c.lineWidth=3;c.stroke();
+                    for(let i=0;i<9;i++){
+                        const p=this.dust[i];glow(r*Math.sin(a+i)*.85,-r*p.y*.7,r*.17,'#ff7524',.5);
+                    }
+                }else if(id===11){
+                    c.translate(centerX,centerY);c.rotate(a*1.8);
+                    const l=s*.245;
+                    for(let i=0;i<145;i++){
+                        const u=(i/145+t*.18)%1,p=this.dust[i];
+                        const x=l*(1-2*u),y=l*(.38*Math.sin(full*u)+(.5-p.x)*.22);
+                        c.globalAlpha=.2+.65*p.y;c.fillStyle=i%3?'#ffc475':'#9edfff';c.fillRect(x,y,2.1,1.5);
+                    }
+                    c.globalAlpha=1;
+                    for(const side of [-1,1]){
+                        const r=s*(side>0?.105:.157);
+                        c.save();c.translate(l*side,0);
+                        glow(0,0,r*2.5,side>0?'#ff6921':'#428aff');
+                        sphere(r,t*.08*side,side<0?2:1);c.restore();
+                    }
+                }else if(id===13){
+                    c.translate(centerX,centerY);c.rotate(a*3.1);
+                    for(let i=0;i<2;i++){
+                        c.rotate(pi);
+                        const g=c.createLinearGradient(0,0,0,s*.68);
+                        g.addColorStop(0,'#beffffb0');g.addColorStop(1,'#6c77ff00');
+                        c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.lineTo(-s*.09,s*.68);c.lineTo(s*.09,s*.68);c.fill();
+                    }
+                    star(0,0,s*(.018+.004*Math.sin(t*3)),'#65cfff');
+                }else if(id===16){
+                    c.translate(centerX,centerY);c.rotate(-.47);c.scale(1,.69);
+                    c.rotate(t*.016);
+                    for(let i=0;i<450;i++){
+                        const p=this.dust[i],r=s*p.x*.95;
+                        const angle=2.094*(i%3)-3*Math.log(.1+p.x)+p.y*.9;
+                        c.globalAlpha=.3+.5*p.light;c.fillStyle=i%3?'#ffce86':'#ceeaff';
+                        c.fillRect(Math.cos(angle)*r,Math.sin(angle)*r,p.size,p.size);
+                    }
+                    c.globalAlpha=1;star(0,0,s*.034,'#ffac4f');
+                }else this.relicScene(c,w,h,s,t,a,glow,star,sphere);
+            }
+
+            relicScene(c,w,h,s,t,a,glow,star,sphere){
+                const id=this.theme,pi=Math.PI,full=2*pi;
+                const crystal=(x,y,r,angle)=>{
+                    c.save();c.translate(x,y);c.rotate(angle);c.scale(r,r);
+                    const poly=(color,...v)=>{
+                        c.fillStyle=color;c.beginPath();
+                        for(let i=0;i<v.length;i+=2)c.lineTo(v[i],v[i+1]);
+                        c.closePath();c.fill();
+                    };
+                    poly('#3683ac',0,-1,.42,-.18,.29,.66,-.06,1,-.39,.14);
+                    poly('#9fefff',0,-1,-.09,-.1,-.39,.14);
+                    poly('#204267',-.09,-.1,.42,-.18,.29,.66,-.06,1);
+                    poly('#5799ce',-.09,-.1,.29,.66,-.06,1);
+                    poly('#cffaff',0,-1,.42,-.18,.04,-.68);
+                    c.restore();
+                };
+                if(id===12){
+                    c.save();c.translate(.57*w,.42*h);c.rotate(-.43);
+                    const r=.295*s;
+                    const rings=start=>{
+                        c.save();c.scale(1,.29);
+                        for(let i=0;i<125;i++){
+                            if((i>48&&i<56)||i===89)continue;
+                            c.strokeStyle=i%3?'#f5c99a':'#afcee8';
+                            c.globalAlpha=.1+this.dust[i].y*.6;
+                            c.lineWidth=r*.012;c.beginPath();c.arc(0,0,r*(1.14+i*.011),start,start+pi);c.stroke();
+                        }
+                        c.restore();
+                        for(let i=0;i<390;i++){
+                            const p=this.dust[i],radius=r*(1.18+1.46*p.x);
+                            const angle=(p.y*full+t*.17/(1+p.x))%full;
+                            if(angle<start||angle>start+pi)continue;
+                            c.fillStyle='#e9d0ac';c.fillRect(radius*Math.cos(angle),radius*.29*Math.sin(angle),p.size,p.size);
+                        }
+                    };
+                    rings(pi);sphere(r,.16*Math.sin(a));rings(0);c.restore();
+                    for(let i=0;i<28;i++){
+                        const p=this.dust[i],z=(p.y+t*.013)%1;
+                        crystal(w*(p.x+.24*z-.12),h*z,s*(.004+.02*p.light),a+i);
+                    }
+                }else if(id===15){
+                    c.translate(w*.5,h*.41);c.rotate(a*.43);
+                    const r=.30*s;
+                    glow(0,0,r*1.65,'#fa3718');star(0,0,r*.32,'#ff8e24');
+                    // Split the same crust along shared jagged radial faults.
+                    const fault=(angle,reverse)=>{
+                        for(let k=0;k<=12;k++){
+                            const l=reverse?12-k:k,dist=r*(.08+l*.081);
+                            const u=angle+.078*Math.sin(l*2.7+4*angle);
+                            c.lineTo(dist*Math.cos(u),dist*Math.sin(u));
+                        }
+                    };
+                    for(let i=0;i<12;i++){
+                        const p=this.dust[i],angle=full*(i+.5)/12;
+                        const gap=r*(.064+.36*p.y**3+.07*Math.sin(a*2+i)+.24*this.energy);
+                        c.save();c.translate(Math.cos(angle)*gap,Math.sin(angle)*gap);
+                        c.rotate(.09*Math.sin(a+i));
+                        c.beginPath();fault(i*full/12,false);fault((i+1)*full/12,true);c.closePath();
+                        c.clip();sphere(r,0);glow(0,0,r*.68,'#fa4812');c.restore();
+                    }
+                    for(let i=0;i<85;i++){
+                        const p=this.dust[i],u=p.y*full+t*.014,rho=r*(1.24+p.x*.72);
+                        c.fillStyle=i%4?'#956456':'#ff8b34';
+                        c.fillRect(Math.cos(u)*rho,Math.sin(u)*rho,2+3*p.light,1+3*p.light);
+                    }
+                }else if(id===17){
+                    c.save();c.translate(w*.68,h*.28);glow(0,0,s*.42,'#3188ab');
+                    sphere(s*.208,.24*Math.sin(a));c.restore();
+                    for(let i=0;i<74;i++){
+                        const p=this.dust[i],depth=(i+1)/74,span=s*(.009+.13*depth**4);
+                        const y=((p.y+t*(.002+.021*depth**3))%1)*(h+2*span)-span;
+                        crystal(w*p.x,y,span,i+a*(i%2?1:-1));
+                    }
+                }else if(id===14){
+                    c.translate(w*.5,h*.43);
+                    const r=s*.37;
+                    glow(0,0,r*1.38,'#157da4');
+                    for(let j=0;j<3;j++){
+                        c.save();c.rotate(a*(j%2?1:-1)*(j+1)*.75);
+                        const radius=r*(1-j*.185);
+                        c.lineWidth=r*.09;c.strokeStyle='#182133';c.beginPath();c.arc(0,0,radius,0,full);c.stroke();
+                        for(const k of [-1,1]){
+                            c.lineWidth=1.6;c.strokeStyle=j===1?'#62deea':'#bb9254';
+                            c.beginPath();c.arc(0,0,radius+k*r*.044,0,full);c.stroke();
+                        }
+                        for(let i=0;i<48;i++){
+                            c.rotate(full/48);c.fillStyle=i%4?'#a18659':'#9bfdff';
+                            c.fillRect(-1,-radius-r*.022,2,r*.044);
+                            if(i%4===0){
+                                c.strokeStyle='#deb373';c.lineWidth=1;
+                                c.beginPath();c.moveTo(-r*.042,-radius);c.lineTo(0,-radius-r*(j?.085:.215));
+                                c.lineTo(r*.042,-radius);c.lineTo(0,-radius+r*.078);c.closePath();c.stroke();
+                            }
+                        }
+                        c.restore();
+                    }
+                    for(let i=0;i<95;i++){
+                        const p=this.dust[i],angle=t*.14+full*p.y;
+                        c.strokeStyle=i%3?'#31bad838':'#d2fcff69';c.lineWidth=1;
+                        c.beginPath();c.arc(0,0,r*(.1+.48*p.x),angle,angle+p.x*2);c.stroke();
+                    }
+                    star(0,0,r*.055,'#58d8ff');
+                }else if(id===10){
+                    this.ruins??=Array.from({length:4},(_,i)=>this.cathedral(i));
+                    glow(w*.33,h*.33,s*.57,'#693a91');
+                    for(let i=0;i<10;i++){
+                        const p=this.dust[90+i],z=(i+1)/10,len=s*(.14+.68*z*z);
+                        const x=w*(i>=8?(i===8?.12:.88):p.x);
+                        const y=(((i>=8?(i===8?.4:.65):p.y)+t*(.001+.008*z))%1)*(h+len)-len*.5;
+                        c.save();c.translate(x,y);c.rotate((i%2?1:-1)*(.39+.34*p.y+t*.009));
+                        c.globalAlpha=.35+.65*z;
+                        c.drawImage(this.ruins[i%4],-.27*len,-.5*len,.54*len,len);
+                        glow(0,.085*len,len*.093,'#ff792f',.55+.28*Math.sin(i+t*2));
+                        c.restore();
+                    }
+                }
+            }
+
+            cathedral(index){
+                const tile=document.createElement('canvas');tile.width=324;tile.height=600;
+                const c=tile.getContext('2d'),rng=mulberry32(hashSeed(this.key+'|ruin|'+index));
+                c.translate(162,300);
+                const glass=['#ba4e60','#eda646','#839ad1','#5db7d7'][index];
+                c.fillStyle='#080d1c';c.strokeStyle='#94755c';c.lineWidth=2;
+                c.beginPath();c.moveTo(0,-245);c.lineTo(115,98);
+                for(let i=0;i<=18;i++)c.lineTo(115-i*12.8,125+rng()*94);
+                c.closePath();c.fill();c.stroke();
+                for(let i=-4;i<=4;i++){
+                    const x=i*32,y=-225+Math.abs(i)*64+rng()*67;
+                    c.fillStyle='#151b2c';c.strokeStyle='#8c7567';
+                    c.beginPath();c.moveTo(x-15,128);c.lineTo(x-13,y);c.lineTo(x,y-71);
+                    c.lineTo(x+13,y);c.lineTo(x+15,145);c.closePath();c.fill();c.stroke();
+                    c.fillStyle='#484352';c.fillRect(x-12,y,4,121-y);
+                    for(let j=y+11;j<124;j+=34){
+                        c.fillStyle=rng()<.4?glass:'#070d19';
+                        c.beginPath();c.moveTo(x-4,j+23);c.lineTo(x-4,j+9);c.lineTo(x,j);
+                        c.lineTo(x+4,j+9);c.lineTo(x+4,j+23);c.fill();
+                    }
+                    c.fillStyle='#756455';c.fillRect(x-2,129,3,30+rng()*118);
+                }
+                c.translate(0,52);
+                c.fillStyle='#0b0c1b';c.strokeStyle='#d8b579';c.lineWidth=5;
+                c.beginPath();c.arc(0,0,63,0,Math.PI*2);c.fill();c.stroke();
+                for(let i=0;i<12;i++){
+                    c.rotate(Math.PI/6);c.fillStyle=i%3?glass:'#f8c778';
+                    c.beginPath();c.ellipse(0,33,6,22,0,0,Math.PI*2);c.fill();
+                }
+                return tile;
             }
 
             atmosphere(c,w,h,d){
@@ -3170,6 +3561,185 @@
         }
 
 
+        const flightTime=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+
+        class ForeverWar {
+            constructor(game){
+                this.g=game;
+                this.time=this.skyTime=this.kills=this.taps=this.switches=this.pilotSeconds=0;
+                this.mode='auto';this.stacks=[];this.rewardIn=7;this.supplyIn=24;
+                this.dropBag=[];this.musicBag=[];this.controlCredit=0;
+                this.tier=game.difficulty.rows-3;
+                this.profile={auto:[1,1,1],pilot:[1,1,1]};
+                this.kit=document.getElementById('war-kit');
+                this.maps=[];
+            }
+            equip(p){
+                p.unlockedPrimaries=new Set(Object.keys(PRIMARY_WEAPONS));
+                p.unlockedSecondaries=new Set(Object.keys(SECONDARY_WEAPONS));
+                for(const [k,list] of Object.entries(SHIP_MODULES))p.unlockedModules[k]=new Set(list.map(v=>v.id));
+                for(const [k,list] of Object.entries(LIVERY_SLOTS))p.unlockedLivery[k]=new Set(LIVERY[list].map(v=>v.id));
+                p.orbs=['multi_stream','flak','swarm'].map((weaponId,i)=>({weaponId,cooldown:.18*i}));
+            }
+            controls(mode){
+                const g=this.g;
+                if(!CONTROL_MODES[mode])return;
+                this.mode=mode;g.resetControlInput();g.syncManualControls();g.updateHUD();
+                if(this.pilot)this.pilot.value=mode;
+            }
+            menu(){
+                const g=this.g,p=g.player,box=document.getElementById('war-selects');
+                box.replaceChildren();this.maps=[];
+                const field=(title,catalog,current,change)=>{
+                    const label=document.createElement('label'),sel=document.createElement('select');
+                    label.textContent=title;
+                    for(const cfg of Object.values(catalog))sel.add(new Option(cfg.name,cfg.id));
+                    sel.value=current;
+                    sel.onchange=()=>{
+                        if(g.state==='playing'){
+                            change(sel.value);sel.blur();
+                            if(this.kit.classList.contains('expanded'))document.getElementById('war-toggle').click();
+                        }
+                    };
+                    label.append(sel);box.append(label);return sel;
+                };
+                this.pilot=field('Pilot',CONTROL_MODES,this.mode,id=>this.controls(id));
+                for(const opt of this.pilot.options)opt.text=CONTROL_MODES[opt.value].short;
+                const weapon=(name,mount,catalog,orb=false)=>{
+                    const key=orb?'weaponId':'id';
+                    const sel=field(name,catalog,mount[key],id=>{
+                        if(!catalog[id]||mount[key]===id)return;
+                        mount[key]=id;
+                        mount.cooldown=Math.max(mount.cooldown,.28);
+                        this.switches++;g.syncTraining();g.updateHUD();
+                    });
+                    this.maps.push({sel,catalog,orb});
+                };
+                weapon('Primary',p.primary,PRIMARY_WEAPONS);
+                weapon('Secondary',p.secondary,SECONDARY_WEAPONS);
+                p.orbs.forEach((o,i)=>weapon('Orb '+(i+1),o,ORB_WEAPONS,true));
+                const toggle=document.getElementById('war-toggle');
+                this.kit.classList.remove('expanded');toggle.setAttribute('aria-expanded','false');
+                toggle.onclick=()=>{
+                    const open=this.kit.classList.toggle('expanded');
+                    toggle.textContent=open?'Close ×':'⚙ Loadout';toggle.setAttribute('aria-expanded',String(open));
+                };
+                toggle.textContent='⚙ Loadout';this.refresh();
+            }
+            refresh(){
+                for(const {sel,catalog,orb} of this.maps){
+                    for(const opt of sel.options){
+                        const level=this.g.player.training[(orb?'orb:':'ship:')+opt.value]?.level||1;
+                        const text=catalog[opt.value].short+' · L'+level;
+                        if(opt.text!==text)opt.text=text;
+                    }
+                }
+                const msg=this.kills+' bosses  ·  '+this.taps+' taps  ·  '+this.switches+' swaps';
+                const stats=document.getElementById('war-stats');
+                if(stats.textContent!==msg)stats.textContent=msg;
+            }
+            nextTrack(){
+                const sound=this.g.sound;
+                if(!this.musicBag.length)this.musicBag=['level','voice','echo','gravity'];
+                const choices=this.musicBag.filter(id=>id!==this.lastTrack);
+                const track=choices[Math.floor(Math.random()*choices.length)];
+                this.musicBag.splice(this.musicBag.indexOf(track),1);this.lastTrack=track;
+                sound.setMusicKind(track,true);
+                const duration=sound.musicTracks[track].duration;
+                return Number.isFinite(duration)&&duration>45&&duration<75?duration:60;
+            }
+            fly(){
+                const g=this.g;
+                if(!this.kills){
+                    this.menu();
+                    g.warpMult=1;
+                    g.sky.time=g.sky.distance=0;
+                }
+                // Existing combat formulas use round as an internal threat index only.
+                g.round=1+this.kills;
+                g.currentRung=g.ladder.getRung(g.round);
+                g.currentRung.fireScale=1+1.8*(1-Math.exp(-this.kills/19))+(g.currentRung.mutator.id==='overclock'?.15:0);
+                g.currentRung.hpScale*=1.35;
+                g.waveIndex=g.clearedWaves=g.waveTransitionTimer=g.formationScore=0;
+                g.formationBreakPending=g.holdingLine=g.wavePending=false;
+                g.formationActive=true;g.formationTimeLeft=this.nextTrack();
+                g.state='playing';g.spawnWave();g.syncManualControls();g.updateHUD();
+            }
+            // Keep both procedural scenes moving until the incoming sky is fully opaque.
+            sky(dt){
+                const g=this.g;
+                this.skyTime+=dt;
+                if(this.skyTime>=19&&!this.next){
+                    const i=this.sceneIndex||0;
+                    this.next=new SpaceScene();
+                    this.next.prepare(g.ladder.seedStr+'|war',i+1,WAR_SKIES[i%WAR_SKIES.length]);
+                    this.sceneIndex=i+1;this.blend=0;
+                }
+                if(this.next?.images.length && this.skyTime>=23){
+                    this.next.update(dt,g.warpMult,!!g.boss,g.boss?.phase,g.boss?.maxPhase);
+                    this.blend=Math.min(1,this.blend+dt/6);
+                    if(this.blend>=1){g.sky=this.next;this.next=null;this.skyTime=0;}
+                }
+            }
+            overlay(ctx){
+                if(!this.next||!this.blend)return;
+                const g=this.g,b=this.buffer??=document.createElement('canvas');
+                if(b.width!==g.canvas.width||b.height!==g.canvas.height){b.width=g.canvas.width;b.height=g.canvas.height;}
+                const c=b.getContext('2d');c.setTransform(g.dpr,0,0,g.dpr,0,0);
+                this.next.draw(c,g.width,g.height,g.stars,g.warpMult);
+                ctx.save();ctx.globalAlpha=this.blend*this.blend*(3-2*this.blend);
+                ctx.drawImage(b,0,0,g.width,g.height);ctx.restore();
+            }
+            adapt(){
+                const g=this.g;
+                const strength=.18+.13*this.tier+.38*(1-Math.exp(-this.time/240));
+                const history=this.profile[g.getControlMode(true).manualSteering?'pilot':'auto'];
+                const total=history.reduce((a,b)=>a+b,0),predictable=Math.max(...history)/total-1/3;
+                // Prefer successful routes and broad sweeps against repetitive movement.
+                for(const planner of [g.routes,g.armRoutes]){
+                    planner.insight=strength;
+                    planner.sweepBias=predictable*strength;
+                }
+            }
+            tick(dt){
+                const g=this.g,p=g.player,mode=g.getControlMode(true);
+                this.time+=dt;
+                const lanes=this.profile[mode.manualSteering?'pilot':'auto'];
+                for(let i=0;i<3;i++)lanes[i]*=Math.exp(-dt/28);
+                lanes[Math.min(2,Math.max(0,Math.floor(3*p.x/g.width)))]+=dt;
+                const engaged=(mode.manualSteering&&Math.hypot(p.vx,p.vy)>12)||
+                    (mode.manualFiring&&(g.input.keyboardFire||g.input.touchFire||g.input.firePointers.size));
+                if(engaged){this.pilotSeconds+=dt;this.controlCredit=Math.min(5,this.controlCredit+dt*.4);}
+                this.stacks=this.stacks.filter(until=>until>this.time);
+                this.rewardIn-=dt*(engaged?1.25:1);this.supplyIn-=dt;
+                const drop=id=>g.spawnPowerup(32+g.runRng()*(g.width-64),-16,id);
+                if(this.rewardIn<=0){
+                    if(!this.dropBag.length)this.dropBag=['points','xp','boost','points','boost'];
+                    drop(this.dropBag.splice(Math.floor(g.runRng()*this.dropBag.length),1)[0]);
+                    this.rewardIn=8+g.runRng()*4+this.tier-this.controlCredit;
+                    this.controlCredit=0;
+                }
+                if(this.supplyIn<=0){
+                    drop(g.runRng()<.65?'shield':g.runRng()<.5?'rapid':'overpower');
+                    this.supplyIn=26+this.tier*5+g.runRng()*8;
+                }
+            }
+            collect(pw){
+                const g=this.g,p=g.player;
+                this.taps++;
+                if(pw.type==='points'){
+                    const gain=g.awardScore(350+this.kills*125);
+                    g.score+=gain;g.addFloatingText(pw.x,pw.y,'+'+gain+' PTS',pw.color);
+                }else if(pw.type==='boost'){
+                    this.stacks.push(this.time+25);g.addFloatingText(pw.x,pw.y,'+0.5× SCORE · 25s',pw.color);
+                }else if(pw.type==='xp'){
+                    for(const id of [p.primary.id,p.secondary.id])g.mastery(id).xp+=180;
+                    for(const id of new Set(p.orbs.map(o=>o.weaponId)))g.mastery(id,true).xp+=180;
+                    g.syncTraining();g.addFloatingText(pw.x,pw.y,'+180 XP · ACTIVE GUNS',pw.color);
+                }
+            }
+        }
+
         class GlobalScores {
             constructor(){
                 const el=id=>document.getElementById('hall-'+id);
@@ -3179,6 +3749,7 @@
                 for(const btn of document.querySelectorAll('[data-hall]')){
                     btn.onclick=()=>{
                         const showRun=btn.hasAttribute('data-final') && !!this.run;
+                        this.war=showRun?this.run.war:document.getElementById('run-mode').value==='war';
                         this.entry.hidden=!showRun;
                         const choice=document.querySelector('input[name="difficulty"]:checked');
                         this.tier.value=showRun?this.run.tier:DIFFICULTIES[choice?.value||'guardian'].name;
@@ -3195,7 +3766,7 @@
                 if(location.protocol==='file:')throw Error('Global scores are available on the hosted game.');
                 const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
                 try{
-                    const res=await fetch('/api/'+path,{signal:controller.signal,cache:'no-store',
+                    const res=await fetch('/api/'+path+((data?data.war:this.war)?(path.includes('?')?'&':'?')+'mode=war':''),{signal:controller.signal,cache:'no-store',
                         ...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
                     const value=await res.json().catch(()=>null);
                     if(value?.error)throw Error(value.error);
@@ -3203,20 +3774,20 @@
                     return value;
                 }finally{clearTimeout(timeout);}
             }
-            begin(tier,evolve){
-                this.run={tier,evolve};
+            begin(tier,evolve,war=false){
+                this.run={tier,evolve,war};
                 this.ticket(this.run);
             }
             ticket(run){
-                run.pending=this.request('runs',{tier:run.tier,evolve:run.evolve})
+                run.pending=this.request('runs',{tier:run.tier,evolve:run.evolve,war:run.war})
                     .then(r=>run.token=r.token).catch(()=>null);
             }
             finish(game){
                 const r=this.run;if(!r)return;
-                r.score=game.score;r.round=game.round;
+                r.score=game.score;r.round=r.war?Math.max(1,Math.floor(game.war.time)):game.round;
                 this.name.value=game.player.callsign||'ICARUS';
                 this.name.disabled=false;this.publish.disabled=!r.score;
-                this.status.textContent=r.score?r.score.toLocaleString()+' pts · '+r.tier+' · Round '+r.round+' · Public callsign':'Earn points to submit a score.';
+                this.status.textContent=r.score?r.score.toLocaleString()+' pts · '+r.tier+(r.war?' · '+flightTime(r.round):' · Round '+r.round)+' · Public callsign':'Earn points to submit a score.';
                 this.tier.value=r.tier;
             }
             async post(){
@@ -3229,7 +3800,7 @@
                     await r.pending;
                     if(!r.token)throw Error('This flight started offline. Start a new game online to rank.');
                     const {token,score,round,tier}=r;
-                    r.receipt=await this.request('scores',{token,name,score,round,tier});
+                    r.receipt=await this.request('scores',{token,name,score,round,tier,war:r.war});
                     if(r!==this.run)return;
                     const {tierRank}=r.receipt;
                     this.status.textContent=tier+(tierRank?' #'+tierRank:' · Outside the top 100');
@@ -3243,17 +3814,18 @@
             }
             async load(reveal=false){
                 const seq=++this.seq;
-                document.getElementById('hall-heading').textContent='♛ '+this.tier.value+' Scores';
+                document.getElementById('hall-heading').textContent=this.war?'♛ Forever War':'♛ '+this.tier.value+' Scores';
+                this.list.closest('table').querySelectorAll('th')[3].textContent=this.war?'Time':'Rd';
                 this.list.replaceChildren();this.note.textContent='Loading scores…';
                 try{
                     const rows=await this.request('scores?tier='+encodeURIComponent(this.tier.value));
                     if(seq!==this.seq)return;
                     if(!Array.isArray(rows))throw Error('Leaderboard unavailable.');
-                    this.note.textContent=rows.length?'Top 100 flights  ·  ✧ Evolve start':'No flights posted yet. Claim the first spot.';
+                    this.note.textContent=rows.length?(this.war?'Forever War · Top 100 by score':'Top 100 flights  ·  ✧ Evolve start'):'No flights posted yet. Claim the first spot.';
                     rows.forEach((row,i)=>{
                         const tr=this.list.insertRow();
                         if(row.id===this.run?.receipt?.id)tr.className='mine';
-                        for(const text of [i+1,row.name+(row.evolve?' ✧':''),row.tier,row.round,row.score.toLocaleString()])
+                        for(const text of [i+1,row.name+(row.evolve?' ✧':''),row.tier,this.war?flightTime(row.round):row.round,row.score.toLocaleString()])
                             tr.insertCell().textContent=text;
                     });
                     const mine=this.list.querySelector('.mine');
@@ -3475,11 +4047,13 @@
             }
 
             getControlMode(forActiveRound = false) {
+                if(this.war)return CONTROL_MODES[this.war.mode];
                 const id = forActiveRound ? this.roundControlMode : this.controlMode;
                 return this.controlProgress.unlocked ? (CONTROL_MODES[id] || CONTROL_MODES.auto) : CONTROL_MODES.auto;
             }
 
             setControlMode(modeId) {
+                if(this.war && this.state==='hangar'){this.war.controls(modeId);return true;}
                 if (!this.controlProgress.unlocked || !CONTROL_MODES[modeId] || this.state !== 'hangar') return false;
                 this.controlProgress.mode = modeId;
                 this.controlMode = modeId;
@@ -3500,10 +4074,18 @@
                         this.evolveSave=data;
                 } catch (_) {}
                 this.modeSelect=document.getElementById('run-mode');
-                this.modeSelect.disabled=!this.evolveSave;
+                this.modeSelect.options[1].disabled=!this.evolveSave;
                 this.modeSelect.value='campaign';
                 this.modeSelect.options[1].textContent=this.evolveSave?'Evolve • Round 21':'Evolve • Clear 20';
                 this.modeSelect.onchange=()=>{
+                    const war=this.modeSelect.value==='war';
+                    this.describeDifficulty?.(DIFFICULTIES[document.querySelector('#difficulty input:checked')?.value]||this.difficulty);
+                    document.getElementById('supply-tip').textContent=war?'Tap falling rewards. Swap weapons and pilot mid-flight.':'Tap capsules for shields, buffs and Scrap.';
+                    document.querySelector('[data-hall]').textContent=war?'♛ Forever War Scores':'♛ Global Scores';
+                    if(war){
+                        document.getElementById('mode-tip').textContent='All gear starts at Lv 1. Survive one continuous flight.';
+                        return;
+                    }
                     document.getElementById('mode-tip').textContent=this.modeSelect.value==='evolve'
                         ? 'Start at round 21 with your last winning build and a fresh score.'
                         : 'Clear the round 20 gauntlet to unlock Evolve.';
@@ -3518,7 +4100,7 @@
                     secondaries:[...p.unlockedSecondaries],
                     parts:Object.fromEntries(Object.entries(p.unlockedModules).map(([k,v])=>[k,[...v]]))};
                 this.evolveSave=data;
-                this.modeSelect.disabled=false;
+                this.modeSelect.options[1].disabled=false;
                 this.modeSelect.options[1].textContent='Evolve • Round 21';
                 this.modeSelect.value='evolve';
                 this.modeSelect.onchange();
@@ -3554,9 +4136,9 @@
             setupDifficulty() {
                 this.difficulty=DIFFICULTIES.guardian;
                 const grid=document.getElementById('difficulty-grid');
-                const describe=d=>{
+                const describe=this.describeDifficulty=d=>{
                     document.getElementById('tier-detail').textContent=
-                        d.rows+' rows · HP '+Math.round(100*d.hp)+'% · Fire '+Math.round(100*d.fire)+'% · Damage '+Math.round(100*d.damage)+'% · Drops −'+Math.round(100*(1-d.dropRate))+'%';
+                        d.rows+' rows · HP '+Math.round(100*d.hp)+'% · Fire '+Math.round(100*d.fire)+'% · Damage '+Math.round(100*d.damage)+'%'+(this.modeSelect.value==='war'?' · Sparse supplies':' · Drops −'+Math.round(100*(1-d.dropRate))+'%');
                 };
                 for(const [id,d] of Object.entries(DIFFICULTIES)){
                     const label=document.createElement('label');
@@ -3572,6 +4154,10 @@
                         this.dom.screenGameOver.classList.add('hidden');
                         this.dom.screenPause.classList.add('hidden');
                         this.state='title';
+                        this.war?.next?.worker?.terminate();
+                        this.war=null;
+                        document.body.classList.remove('war-run');
+                        this.dom.btnLadder.style.display='';
                         this.sound.setMusicActive(false);
                         this.resetControlInput();
                         this.syncManualControls();
@@ -3584,7 +4170,7 @@
             }
 
             scoreFactor(mode=this.getControlMode(true)) {
-                return this.difficulty.score*mode.multiplier;
+                return this.difficulty.score*mode.multiplier*(1+.5*(this.war?.stacks.length||0));
             }
 
             enemyHealth(base) {
@@ -3596,7 +4182,7 @@
             }
 
             syncControlTabs() {
-                const unlocked = this.controlProgress.unlocked;
+                const unlocked = !!this.war || this.controlProgress.unlocked;
                 if (!unlocked && this.hangarTab === 'control') this.hangarTab = 'arsenal';
                 this.dom.hangarControlTab.classList.toggle('hidden', !unlocked);
                 this.dom.hangarTabs.classList.remove('grid-cols-4', 'grid-cols-5', 'grid-cols-6');
@@ -3634,6 +4220,7 @@
             }
 
             syncManualControls() {
+                document.getElementById('war-kit').hidden=!this.war||this.state!=='playing';
                 this.syncMusicState();
                 const mode = this.getControlMode(true);
                 const active = this.state === 'playing' && mode.id !== 'auto';
@@ -3759,7 +4346,7 @@
                     this.dom.screenHangar.classList.add('hidden');
                     this.state = 'playing';
                     this.lastTime = performance.now();
-                    this.startRound(this.round);
+                    if(this.war)this.war.fly();else this.startRound(this.round);
                 });
 
                 // Pause / Resume
@@ -3876,6 +4463,10 @@
                 // Keyboard equivalents keep every override fully playable on desktop.
                 window.addEventListener('keydown', (e) => {
                     if(this.hall.panel.open || e.target?.hasAttribute?.('data-hall'))return;
+                    if(e.target?.tagName==='SELECT')return;
+                    if(this.war&&this.state==='playing'&&e.code==='KeyC'&&!e.repeat){
+                        this.war.controls(this.war.mode==='auto'?'manual':'auto');return;
+                    }
                     if (e.target && e.target.tagName === 'INPUT') return;
                     const mode = this.getControlMode(true);
                     const flightKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
@@ -4001,6 +4592,14 @@
             startNewRun() {
                 const choice=document.querySelector('input[name="difficulty"]:checked');
                 this.difficulty=DIFFICULTIES[choice?.value] || DIFFICULTIES.guardian;
+                this.war?.next?.worker?.terminate();
+                this.war=this.modeSelect.value==='war'?new ForeverWar(this):null;
+                document.body.classList.toggle('war-run',!!this.war);
+                document.getElementById('flight-label').textContent=this.war?'∞':'RND';
+                this.dom.hudScrap.previousElementSibling.textContent=this.war?'Taps':'Scrap';
+                this.dom.goRound.previousElementSibling.textContent=this.war?'Survival time':'Round Reached';
+                this.dom.btnLadder.style.display=this.war?'none':'';
+                document.querySelector('[data-final]').textContent=this.war?'♛ Post score / Forever War':'♛ Post score / Global scores';
                 const d=this.difficulty;
                 document.querySelector('#screen-pause p').textContent=d.name+' • '+d.label+' • Difficulty bonus ×'+d.score;
                 for(const btn of document.querySelectorAll('[data-override-mode]')){
@@ -4111,6 +4710,7 @@
                 if(replay)this.restoreEvolution(replay);
                 this.currentRung=this.ladder.getRung(this.round);
                 this.loadSavedIdentity();
+                this.war?.equip(this.player);
                 this.recomputeShipStats(true);
 
                 this.dom.screenTitle.classList.add('hidden');
@@ -4120,7 +4720,11 @@
                 this.dom.screenLadder.classList.add('hidden');
                 this.dom.bossHud.classList.add('hidden');
 
-                this.hall.begin(d.name,!!replay);
+                this.hall.begin(d.name,!!replay,!!this.war);
+                if(this.war){
+                    this.openHangar('FOREVER WAR','All gear unlocked • Choose your loadout');
+                    return;
+                }
                 // Open the Between-Round Hangar before Round 1 so the player can craft their starting ship
                 if(replay){
                     this.player.hp=this.player.maxHp;
@@ -4222,6 +4826,13 @@
                     this.dom.intelMutator.textContent='G'+nextRung.evolution.generation+' • '+nextRung.evolution.focus.toUpperCase()+' ELITE';
                     this.dom.btnLaunchRound.textContent='EVOLVE • LAUNCH '+this.round;
                 }
+                if(this.war){
+                    this.dom.btnLaunchRound.textContent='LAUNCH FOREVER WAR';
+                    this.dom.intelRound.textContent='ENDLESS FLIGHT';
+                    this.dom.intelBoss.textContent='3 ORBS • ALL GEAR LV 1';
+                    this.dom.intelMutator.textContent='Switch weapons in flight • Tap rewards';
+                    this.dom.intelWeak.textContent='AI ↔ PILOT';
+                }
                 this.dom.statHull.textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
                 this.dom.statShield.textContent = `${p.maxShield}`;
                 this.dom.statDmg.textContent = `${Math.round(p.computed.dmgMult * 100)}%`;
@@ -4246,7 +4857,7 @@
             }
 
             masteryCap() {
-                return trainingTier(this.round).cap;
+                return this.war?Infinity:trainingTier(this.round).cap;
             }
 
             syncTraining() {
@@ -4273,7 +4884,7 @@
                 // Normalize by real firing cadence. Extra streams and identical orbs
                 // improve damage without multiplying XP per second.
                 const copies=orb?this.player.orbs.filter(o=>o.weaponId===cfg.id).length:1;
-                const earned=10*nextVolley(cfg,m.level,0,orb)/(rate*Math.max(1,copies));
+                const earned=(this.war?24:10)*nextVolley(cfg,m.level,0,orb)/(rate*Math.max(1,copies));
                 m.xp=Math.min(rankXP(cap),m.xp+earned);
                 if(m.xp<rankXP(m.level+1))return;
                 this.syncTraining();
@@ -4285,7 +4896,7 @@
 
             trainingProgress({level,xp}){
                 const {cap,through}=trainingTier(this.round);
-                if(level>=cap)return {pct:100,label:'MAX • Clear round '+through+' to resume XP'};
+                if(!this.war&&level>=cap)return {pct:100,label:'MAX • Clear round '+through+' to resume XP'};
                 const floor=rankXP(level),cost=rankXP(level+1)-floor;
                 return {pct:100*(xp-floor)/cost,label:Math.floor(xp-floor)+' / '+cost+' XP'};
             }
@@ -4308,7 +4919,7 @@
                 const {cap,through}=trainingTier(this.round);
                 const next=trainingTier(through+1).cap;
                 const range=next===cap+1?'level '+next:'levels '+(cap+1)+'–'+next;
-                const status='WEAPON XP • MAX LV '+cap+'</b><br>Clear round '+through+' to unlock '+range+
+                const status=this.war?'FOREVER WAR • COMBAT XP</b><br>Only equipped weapons earn XP. Tap XP capsules to accelerate training.':'WEAPON XP • MAX LV '+cap+'</b><br>Clear round '+through+' to unlock '+range+
                     '. XP pauses at the cap. '+(this.round>20?'Evolve opens one rank every four rounds.':'');
                 help.innerHTML='<b style="color:#ffe199">'+status+'<br>'+
                     (orb?'Orbs train separately. Matching orbs share XP at the rate of one.':
@@ -4513,7 +5124,7 @@
                         <span class="font-display text-[11px] font-extrabold text-cyan-200">MANUAL OVERRIDE</span>
                         <span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-700 font-display text-[9px] font-bold text-amber-300">ACTIVE ×${this.scoreFactor(active).toFixed(2)}</span>
                     </div>
-                    <p class="mt-1.5 text-[10px] leading-relaxed text-slate-300">Authority is locked when a round launches. Higher multipliers apply to enemy, hardpoint, and boss score awards; Solar Scrap is unchanged.</p>
+                    <p class="mt-1.5 text-[10px] leading-relaxed text-slate-300">${this.war?'Change pilot at any time in the flight menu. Active steering and firing bring rewards sooner.':'Authority is locked when a round launches. Higher multipliers apply to enemy, hardpoint, and boss score awards; Solar Scrap is unchanged.'}</p>
                 `;
                 container.appendChild(header);
 
@@ -4752,7 +5363,7 @@
 
             waveHeat() {
                 const cleared = Math.max(0, this.waveIndex - 1);
-                if (cleared <= 0 || this.round === 20) return { hp: 1, fire: 1 };
+                if (cleared <= 0 || (!this.war && this.round === 20)) return { hp: 1, fire: 1 };
                 const expected = 360 * cleared * (1 + (this.round - 1) * 0.08);
                 const ratio = this.formationScore / Math.max(1, expected);
                 const scorePush = Math.max(0, Math.min(0.15, (ratio - 1.08) * 0.16));
@@ -4779,7 +5390,7 @@
                     }
                 }
                 if(peeled)this.wavePending=false;
-                if (peeled) this.showToast('ORBIT WINDOW CLOSED • FORMATION BREAKING');
+                if (peeled) this.showToast(this.war?'BOSS INBOUND':'ORBIT WINDOW CLOSED • FORMATION BREAKING');
             }
 
             spawnWave() {
@@ -4788,11 +5399,12 @@
                 this.waveIndex++;
                 this.wavePending=true;
                 const rung = this.currentRung;
-                const timed = ![20,40].includes(this.round);
+                const timed = !!this.war || ![20,40].includes(this.round);
                 const plan=rung.evolution;
                 const order=plan?.order || FLIGHT;
                 const cols = !timed || this.waveIndex >= 4 ? 7 : this.waveIndex === 1 ? 5 : 6;
                 const rows = this.difficulty.rows;
+                this.war?.adapt();
                 const route=this.routes.launch(this.round,this.waveIndex,rows,rung.formation.id);
                 this.attackFormation=new AttackFormation(this.round,this.waveIndex,rows,cols,route);
                 // Leave maneuvering room below the lowest chevron on short screens.
@@ -5466,6 +6078,12 @@
                 this.formationActive = false;
                 this.formationBreakPending = false;
                 this.holdingLine = false;
+                if(this.war){
+                    this.war.adapt();
+                    if(this.round%5===0)this.spawnMegaBoss(GAUNTLET_SEQUENCE[(this.round/5-1)%GAUNTLET_SEQUENCE.length]);
+                    else this.createBoss(this.currentRung.boss,this.currentRung.bossHp);
+                    return;
+                }
                 if (this.round === 20 && !this.gauntlet) {
                     this.startMegaGauntlet();
                     return;
@@ -5491,7 +6109,7 @@
             spawnMegaBoss(megaId, gauntletStage = null) {
                 const def = getMegaBoss(megaId);
                 if (!def) return;
-                const gauntletScale = EVOLVED_MEGA[this.round]?3 : this.round === 20 && def.id !== 'mothership' ? 1.4 : 1;
+                const gauntletScale = this.war?1+.09*this.war.kills:EVOLVED_MEGA[this.round]?3 : this.round === 20 && def.id !== 'mothership' ? 1.4 : 1;
                 this.createBoss(def, Math.round(def.baseHp * gauntletScale), {
                     mega: true,
                     gauntletStage,
@@ -5580,7 +6198,7 @@
                 for (const hp of this.boss.hardpoints) hp.parent = this.boss;
 
                 const inGauntlet = this.gauntlet && Number.isInteger(this.boss.gauntletStage);
-                this.dom.bossName.textContent = inGauntlet
+                this.dom.bossName.textContent = this.war?archetype.name:inGauntlet
                     ? `${this.boss.gauntletStage + 1}/${this.gauntlet.sequence.length} ${archetype.name}`
                     : `${archetype.name} — RND ${this.round}`;
                 this.dom.bossPhaseBadge.textContent = `PHASE 1/${this.boss.maxPhase}`;
@@ -5721,6 +6339,7 @@
                 this.sound.playPowerup(pw.type === 'orb' || pw.type === 'scrap');
                 this.spawnBurst(pw.x, pw.y, pw.color, 12);
 
+                this.war?.collect(pw);
                 if (pw.type === 'shield') {
                     p.shield = Math.min(p.maxShield, p.shield + 32);
                     p.hp = Math.min(p.maxHp, p.hp + 8);
@@ -5935,7 +6554,7 @@
                     }
                 }
 
-                if (!immediateThreat) {
+                if (!immediateThreat && !this.war) {
                     for (const pw of this.powerups) {
                         if (pw.y > this.height * 0.46) {
                             const dx = Math.abs(candidateX - pw.x);
@@ -6015,8 +6634,9 @@
                     const desiredVx = Math.max(-maxSpeed, Math.min(maxSpeed, diffX * 5.8));
                     p.vx += (desiredVx - p.vx) * Math.min(1, dt * 9.5);
                     p.x = Math.max(22, Math.min(this.width - 22, p.x + p.vx * dt));
-                    p.vy = 0;
-                    p.y = this.height - 56;
+                    // Hand the vertical axis back to the AI at flight speed.
+                    p.vy=this.war?Math.max(-200,Math.min(200,(this.height-56-p.y)*6)):0;
+                    p.y=this.war?p.y+p.vy*dt:this.height-56;
 
                     const targetBank = Math.max(-1, Math.min(1, p.vx / 155));
                     p.bank += (targetBank - p.bank) * Math.min(1, dt * 10);
@@ -6626,7 +7246,7 @@
                     if (!this.boss) this.formationScore += Math.round(basePoints * this.getControlMode(true).multiplier);
                     const mutBonus = (this.currentRung && this.currentRung.mutator.id === 'armored') ? 1.25 : 1.0;
                     const scrapGain = Math.max(1, Math.round((e.type === 'heavy' ? 5 : 2) * this.player.computed.scrapMult * mutBonus));
-                    if (this.runRng() < this.difficulty.dropRate) this.scrap += scrapGain;
+                    if (!this.war && this.runRng() < this.difficulty.dropRate) this.scrap += scrapGain;
 
                     if (this.player.computed.siphonOnKill > 0) {
                         this.player.shield = Math.min(this.player.maxShield, this.player.shield + this.player.computed.siphonOnKill);
@@ -6636,7 +7256,7 @@
                     this.spawnBurst(e.x, e.y, e.color, 10);
 
                     const dropChance = (this.currentRung && this.currentRung.mutator.id === 'bounty') ? 0.25 : 0.16;
-                    if (this.runRng() < dropChance * this.difficulty.dropRate) {
+                    if (!this.war && this.runRng() < dropChance * this.difficulty.dropRate) {
                         this.spawnPowerup(e.x, e.y);
                     }
                 }
@@ -6662,7 +7282,7 @@
                         b.bays.spares--;
                         hp.rebuild=2.35+.35*b.hardpoints.filter(h=>h.rebuild>0).length;
                     }
-                    this.scrap += Math.round((b.mega ? 18 : 12) * this.player.computed.scrapMult);
+                    if(!this.war)this.scrap += Math.round((b.mega ? 18 : 12) * this.player.computed.scrapMult);
                     this.score += this.awardScore((b.mega ? 260 : 180) * this.round);
                     this.spawnBurst(hp.x, hp.y, b.archetype.accent, 28);
                     this.spawnShockwave(hp.x, hp.y, b.archetype.color, 58, 0.55);
@@ -6789,7 +7409,7 @@
                 const burstCount = b.mega ? 8 : 5;
                 this.bossDeath = {
                     timer: 0,
-                    duration,
+                    duration:this.war?finalBlastAt+.6:duration,
                     collapseStart,
                     finalBlastAt,
                     revealAt: finalBlastAt + (inGauntlet && !gauntletFinal ? 0.50 : 0.58),
@@ -6815,7 +7435,7 @@
                 this.enemyBullets = [];
                 this.playerBullets = [];
                 this.missileQueue = [];
-                this.powerups = [];
+                if(!this.war)this.powerups = [];
                 this.hazards = [];
                 this.player.lockedTarget = null;
                 this.player.predictedAim = null;
@@ -6910,7 +7530,7 @@
             finishBossDeath() {
                 const d = this.bossDeath;
                 if (!d) return;
-                this.scrap += d.bossScrap;
+                if(!this.war)this.scrap += d.bossScrap;
                 this.score += d.scoreGain;
                 this.waveIndex = 0;
                 this.waveTransitionTimer = 0;
@@ -6933,6 +7553,12 @@
                 this.dom.btnLadder.disabled = false;
                 this.dom.btnPause.classList.remove('opacity-40');
                 this.dom.btnLadder.classList.remove('opacity-40');
+
+                if(this.war){
+                    this.war.kills++;
+                    this.war.fly();
+                    return;
+                }
 
                 // Round 20 hands directly from one death wipe to the next signature.
                 // Hull, shield, buffs, score multiplier and boss-music playback position
@@ -7297,7 +7923,7 @@
                 this.syncManualControls();
                 this.hall.finish(this);
                 this.dom.goScore.textContent = this.score.toLocaleString();
-                this.dom.goRound.textContent = this.round;
+                this.dom.goRound.textContent = this.war?flightTime(this.war.time):this.round;
                 this.dom.goWeaponsList.innerHTML = '';
 
                 const p = this.player;
@@ -7315,6 +7941,7 @@
                 };
 
                 const paint = LIVERY.paints.find(item => item.id === p.livery.paint) || LIVERY.paints[0];
+                if(this.war)addChip('FOREVER WAR · '+this.war.kills+' BOSSES · '+this.war.taps+' TAPS · '+Math.floor(this.war.pilotSeconds)+'s ACTIVE','#ffdc8c');
                 addChip(this.difficulty.name+" • "+this.difficulty.label+" ×"+this.difficulty.score,this.difficulty.color);
                 addChip(`${p.callsign || 'ICARUS'} · ${paint.name}`, paint.color || paint.hull || '#fbbf24');
                 addChip(`HULL: ${hull.name}`, hull.color);
@@ -8086,7 +8713,7 @@
                     pw.y += pw.vy * dt;
                     pw.pulse += dt * 4.0;
 
-                    if (Math.hypot(pw.x - this.player.x, pw.y - this.player.y) < pw.radius + this.player.radius + 5) {
+                    if (!this.war && Math.hypot(pw.x - this.player.x, pw.y - this.player.y) < pw.radius + this.player.radius + 5) {
                         this.powerups.splice(i, 1);
                         this.activatePowerup(pw);
                         continue;
@@ -8191,9 +8818,10 @@
             updateHUD() {
                 if (!this.player) return;
                 const p = this.player;
-                this.dom.hudRound.textContent = this.round;
+                this.dom.hudRound.textContent = this.war?flightTime(this.war.time):this.round;
+                if(this.state==='playing')this.war?.refresh();
                 const clock = this.dom.hudClock;
-                const showClock = this.state === 'playing' && ![20,40].includes(this.round) && !this.boss
+                const showClock = !this.war && this.state === 'playing' && ![20,40].includes(this.round) && !this.boss
                     && (this.formationActive || this.formationBreakPending || this.holdingLine);
                 if (clock) {
                     clock.classList.toggle('hidden', !showClock);
@@ -8205,14 +8833,14 @@
                         clock.textContent = `${mins}:${String(secs).padStart(2, '0')}`;
                     }
                 }
-                this.dom.hudScrap.textContent = this.scrap;
+                this.dom.hudScrap.textContent = this.war?this.war.taps:this.scrap;
                 this.dom.hudScore.textContent = this.score.toLocaleString();
                 const hudMode = this.state === 'hangar' ? this.getControlMode() : this.getControlMode(true);
                 const factor=document.getElementById('score-factor');
                 factor.textContent='×'+Number(this.scoreFactor(hudMode).toFixed(3));
                 factor.style.color=this.difficulty.color;
                 factor.title=this.difficulty.name+' • '+hudMode.name;
-                this.dom.hudAiBadge.textContent = hudMode.id === 'auto' && this.state === 'playing'
+                this.dom.hudAiBadge.textContent = this.war?hudMode.short:hudMode.id === 'auto' && this.state === 'playing'
                     ? p.aiState
                     : `${hudMode.short} ×${this.scoreFactor(hudMode).toFixed(2)}`;
                 this.dom.hudAiBadge.title = `${hudMode.name} • ${p.aiState} • Score ×${this.scoreFactor(hudMode).toFixed(2)}`;
@@ -8270,6 +8898,12 @@
                 });
 
                 this.dom.activeBuffsBar.innerHTML = '';
+                if(this.war?.stacks.length){
+                    const badge=document.createElement('span');
+                    badge.style.cssText='color:#fcd34d;font:bold 10px monospace';
+                    badge.textContent='+'+this.war.stacks.length*.5+'× '+Math.ceil(this.war.stacks[0]-this.war.time)+'s';
+                    this.dom.activeBuffsBar.append(badge);
+                }
                 for(const [name,seconds] of [['ION',p.disrupted],['BURN',p.burn]]){
                     if(!(seconds>0))continue;
                     const badge=document.createElement('span');
@@ -8339,6 +8973,7 @@
                 this.warpMult += (targetWarp - this.warpMult) * warpLerp;
 
                 if(this.state==='playing'||this.state==='cinematic')this.sky.update(dt,this.warpMult,!!this.boss,this.boss?.phase,this.boss?.maxPhase,this.gauntlet?.stage);
+                if(this.war && (this.state==='playing'||this.bossDeath))this.war.sky(dt);
                 // Scroll multi-layer parallax starfield
                 for (const s of this.stars) {
                     s.y += s.speed * this.warpMult * dt;
@@ -8375,6 +9010,7 @@
 
                 if (this.state !== 'playing' || !this.player) return;
 
+                this.war?.tick(dt);
                 this.updatePlayerAI(dt);
                 if(this.state!=='playing')return;
                 this.updateMissileQueue(dt);
@@ -8433,8 +9069,8 @@
 
                 if(this.playerDeath)return;
                 // Periodic tactical supply capsule drops
-                this.supplyDropTimer -= dt;
-                if (this.supplyDropTimer <= 0) {
+                if(!this.war)this.supplyDropTimer -= dt;
+                if (!this.war && this.supplyDropTimer <= 0) {
                     const isBounty = this.currentRung && this.currentRung.mutator.id === 'bounty';
                     this.supplyDropTimer = isBounty ? 6.5 : 9.0;
                     if (this.runRng() < this.difficulty.dropRate) this.spawnPowerup(36 + this.runRng() * (this.width - 72), -18);
@@ -8447,7 +9083,7 @@
                     this.wavePending=false;
                 }
                 // One-minute formation window, then the boss. Round 20 keeps its gauntlet.
-                if ((this.formationActive || this.holdingLine) && ![20,40].includes(this.round) && !this.boss) {
+                if ((this.formationActive || this.holdingLine) && (this.war||![20,40].includes(this.round)) && !this.boss) {
                     this.formationTimeLeft = Math.max(0, this.formationTimeLeft - dt);
                     if (this.formationTimeLeft <= 0) this.endFormationWindow();
                 }
@@ -8457,14 +9093,14 @@
                     const gap = this.formationBreakPending ? 0.4 : 0.8;
                     if (this.waveTransitionTimer >= gap) {
                         this.waveTransitionTimer = 0;
-                        if ([20,40].includes(this.round)) {
+                        if (!this.war && [20,40].includes(this.round)) {
                             if (this.waveIndex < this.currentRung.waveCount) this.spawnWave();
                             else this.spawnBoss();
                         } else if (this.formationBreakPending || !this.formationActive) {
                             this.formationBreakPending = false;
                             this.formationActive = false;
                             this.spawnBoss();
-                        } else if (this.formationTimeLeft <= 10) {
+                        } else if (!this.war && this.formationTimeLeft <= 10) {
                             this.holdingLine = true;
                             this.showToast('FINAL 10 • HOLD FOR THE BOSS');
                         } else {
@@ -8487,18 +9123,21 @@
                 if(this.sky.theme!==undefined)this.sky.draw(ctx,this.width,this.height,this.stars,this.warpMult);
                 else {ctx.fillStyle='#030615';ctx.fillRect(0,0,this.width,this.height);}
 
+                this.war?.overlay(ctx);
                 if(this.playerDeath){this.drawPlayerDeath(ctx);return;}
                 if(this.state==='gameover'){ctx.fillStyle='#01030a';ctx.fillRect(0,0,this.width,this.height);return;}
 
                 // Boss-arrival & boss-combat warp tunnel edge glow
-                if (this.sky.theme!==7 && this.warpMult > 1.8) {
+                const incoming=this.war?.blend||0;
+                const streaks=(this.sky.theme===7?0:1-incoming)+(this.war?.next?.theme===7?0:incoming);
+                if (streaks>0 && this.warpMult > 1.8) {
                     const intensity = Math.min(0.36, (this.warpMult - 1.8) * 0.024);
                     const edgeColor = (this.boss && this.boss.archetype) ? this.boss.archetype.color : '#38bdf8';
                     ctx.save();
                     const leftGlow = ctx.createLinearGradient(0, 0, 56, 0);
                     leftGlow.addColorStop(0, edgeColor);
                     leftGlow.addColorStop(1, 'rgba(0,0,0,0)');
-                    ctx.globalAlpha = intensity;
+                    ctx.globalAlpha = intensity*streaks;
                     ctx.fillStyle = leftGlow;
                     ctx.fillRect(0, 0, 56, this.height);
 
@@ -8514,7 +9153,8 @@
                 const lineBoost = Math.min(0.58, 0.06 + (this.warpMult - 1) * 0.09);
                 ctx.save();
                 ctx.lineWidth = 1.2;
-                if(this.sky.theme!==7) for (const sl of this.speedLines) {
+                ctx.globalAlpha=streaks;
+                if(streaks>0)for (const sl of this.speedLines) {
                     const stretch = sl.len * Math.min(4.8, 0.65 + this.warpMult * 0.36);
                     ctx.strokeStyle = this.boss
                         ? `rgba(251, 191, 36, ${Math.min(0.32, sl.alpha * lineBoost * 1.35)})`
@@ -8536,7 +9176,7 @@
                     this.shakeY = (this.fxRng() - 0.5) * amount * 1.5;
                     ctx.translate(this.shakeX, this.shakeY);
                 }
-                if (this.bossDeath) {
+                if (!this.war && this.bossDeath) {
                     const d = this.bossDeath;
                     // Begin with the gameplay camera and settle before the core collapses.
                     const panT = Math.min(1, d.timer / Math.min(1.4, d.collapseStart));
@@ -9010,6 +9650,7 @@
             }
 
             drawBossCinematic(ctx) {
+                if(this.war)return;
                 const d = this.bossDeath;
                 if (!d) return;
                 const t = d.timer;
@@ -9511,7 +10152,7 @@
             }
 
             saveIdentity() {
-                if (!this.player) return;
+                if(this.war||!this.player)return;
                 const unlocked = {};
                 for (const slot of Object.keys(this.player.unlockedLivery)) {
                     unlocked[slot] = [...this.player.unlockedLivery[slot]];
@@ -10538,7 +11179,9 @@
                 playerX: game.player ? game.player.x : null,
                 playerY: game.player ? game.player.y : null,
                 playerHp: game.player ? game.player.hp : null,
-                controlUnlocked: game.controlProgress.unlocked,
+                foreverWar: game.war?{time:game.war.time,bosses:game.war.kills,taps:game.war.taps,
+                    switches:game.war.switches,stacks:game.war.stacks.length,blend:game.war.blend||0}:null,
+                controlUnlocked: !!game.war || game.controlProgress.unlocked,
                 controlMode: game.getControlMode().id,
                 roundControlMode: game.getControlMode(true).id,
                 scoreMultiplier: game.scoreFactor(),

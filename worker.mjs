@@ -10,7 +10,11 @@ export default {
     if(!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     const start=url.pathname==="/api/runs";
     if(!start && url.pathname!=="/api/scores")return error("Unknown endpoint",404);
-    const board=env.HALL.getByName("global-v1");
+    const mode=url.searchParams.get("mode")||"campaign";
+    if(!["campaign","war"].includes(mode))return error("Invalid flight mode");
+    const war=mode==="war";
+    // Independent tickets, receipts and top 100 per difficulty in each board.
+    const board=env.HALL.getByName(war?"forever-war-v1":"global-v1");
     if(request.method==="GET" && !start){
       const tier=url.searchParams.get("tier") || "";
       if(!tiers.includes(tier))return error("Invalid difficulty");
@@ -24,13 +28,13 @@ export default {
     if(ip && !(await env.WRITES.limit({key:ip})).success)return error("Too many attempts. Try again in a minute.",429);
     const data=await request.json().catch(()=>null);
     if(!data || !tiers.includes(data.tier))return error("Invalid difficulty");
-    if(start)return json(await board.begin(data.tier,data.evolve===true));
+    if(start)return json(await board.begin(data.tier,!war&&data.evolve===true));
     const {token,name,score,round}=data;
     if(typeof token!=="string" || token.length!==36 || typeof name!=="string" ||
        !/^[A-Z0-9 -]{1,10}$/.test(name) || !/[A-Z0-9]/.test(name) ||
        !Number.isSafeInteger(score) || score<=0 || !Number.isSafeInteger(round) || round<1)
       return error("Check your callsign and score.");
-    const result=await board.submit(token,name.trim(),score,round,data.tier);
+    const result=await board.submit(token,name.trim(),score,round,data.tier,war);
     return json(result,result.error?409:200);
   }
 };
@@ -57,7 +61,7 @@ export class Hall extends DurableObject {
   read(tier){
     return this.sql.exec("SELECT * FROM scores WHERE tier=? ORDER BY score DESC,id LIMIT 100",tier).toArray();
   }
-  submit(token,name,score,round,tier){
+  submit(token,name,score,round,tier,war=false){
     return this.ctx.storage.transactionSync(()=>{
       const [run]=this.sql.exec("SELECT * FROM runs WHERE token=?",token).toArray();
       if(!run || run.tier!==tier || Date.now()-run.started>86400000)
@@ -65,7 +69,9 @@ export class Hall extends DurableObject {
       if(run.receipt)return JSON.parse(run.receipt);
       // Sanity checks only. Scoring still runs in the browser.
       const seconds=(Date.now()-run.started)/1000, first=run.evolve?21:1;
-      if(round<first || round>first+Math.floor(seconds/10) || score>50000*(seconds+1)*round)
+      // The war board stores whole seconds of active flight in the progress column.
+      const maxProgress=war?Math.ceil(seconds)+5:first+Math.floor(seconds/10);
+      if(round<first || round>maxProgress || score>50000*(seconds+1)*round)
         return {error:"Score or round outside the flight limits."};
       const [entry]=this.sql.exec("INSERT INTO scores(name,score,round,tier,evolve) VALUES(?,?,?,?,?) RETURNING id",
         name,score,round,tier,run.evolve).toArray();
