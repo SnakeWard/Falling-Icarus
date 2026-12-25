@@ -2969,7 +2969,7 @@
                 this.key=key;
                 Object.assign(this,sector(round,override));
                 const token=++this.job,hash=hashSeed('sky|'+key),rng=mulberry32(hash);
-                this.travel=0;this.energy=0;this.variant=(hash%628)/100;this.ruins=null;
+                this.travel=0;this.energy=0;this.variant=(hash%628)/100;this.ruins=null;this.plasma=null;
                 this.time=0;this.distance=0;this.images=[];
                 this.swirl=0;this.orbitTravel=0;this.spin=0;this.twist=0;this.drive=0;
                 const orbit=mulberry32(hash^0x47c95a);
@@ -3103,6 +3103,45 @@
                 ctx.restore();
             }
 
+            // Cache turbulent plasma threads in local coordinates, with the limb at y=0.
+            prominence(index){
+                const rng=mulberry32(hashSeed(this.key+'|plasma|'+index));
+                const tile=document.createElement('canvas');
+                tile.width=480;tile.height=320;
+                const b=tile.getContext('2d');
+                b.translate(240,280);b.globalCompositeOperation='lighter';
+                const lean=130*rng()-65,phase=rng()*6.28,jet=index%3===1;
+                for(let j=0;j<154;j++){
+                    const group=j%5,delta=rng()-.5,twist=group*1.26+delta*.65;
+                    const height=190+36*Math.sin(group*2+phase)+delta*43;
+                    const width=73+group*8+delta*24;
+                    const path=new Path2D();
+                    const stop=jet?(.36+.32*rng()):rng()<.25?rng():1;
+                    for(let k=0;k<=96*stop;k++){
+                        const u=k/96,v=Math.sin(Math.PI*u),a=phase+u*13;
+                        const swirl=13*Math.sin(a+twist)+5*Math.cos(a*2.3+twist)+2*Math.sin(a*5+delta);
+                        const x=-width*Math.cos(Math.PI*u)+v*(lean+swirl+delta*26+17*Math.sin(6*u+phase))+(rng()-.5)*3;
+                        const y=22-height*v+v*(swirl*.65+13*Math.cos(8*u+phase)+4*rng());
+                        path.lineTo(x,y);
+                    }
+                    if(j%5===0){
+                        b.strokeStyle='rgba(255,44,4,.034)';b.lineWidth=22;b.stroke(path);
+                    }
+                    b.strokeStyle=j%9?'rgba(245,65,9,.095)':'rgba(255,167,55,.38)';
+                    b.lineWidth=.45+rng()*1.65;b.stroke(path);
+                }
+                for(let j=0;j<850;j++){
+                    const x=(rng()-.5)*385,y=9+x*x/2200;
+                    const h=rng()**4*53+11;
+                    b.beginPath();b.moveTo(x,y);b.lineTo(x+Math.sin(x*.042+phase)*h*.37,y-h);
+                    b.lineWidth=rng()*2;b.strokeStyle='rgba(255,92,9,.17)';b.stroke();
+                }
+                const fade=b.createLinearGradient(0,-240,0,0);
+                fade.addColorStop(0,'#0000');fade.addColorStop(.32,jet?'#0005':'#000e');fade.addColorStop(1,'#000');
+                b.globalCompositeOperation='destination-in';b.fillStyle=fade;b.fillRect(-240,-280,480,320);
+                return tile;
+            }
+
             cosmos(c,w,h){
                 if(!this.images.length)return;
                 const id=this.theme,s=Math.min(w,h),t=this.travel,phase=this.variant;
@@ -3146,18 +3185,30 @@
                     const r=s*.77;
                     c.translate(w*.12,h*.49+r*.76);c.rotate(-.37);
                     glow(0,0,r*1.47,'#ff4716');
-                    c.save();c.rotate(t*.028);
-                    for(let i=0;i<28;i++){
-                        const p=this.dust[i],u=.5+.5*Math.sin(t*.35+i*13);
-                        c.rotate(full/28);
-                        const height=r*(.05+.25*p.y*u)*(1+.42*this.energy);
-                        c.beginPath();c.moveTo(-r*.085,-r*.96);
-                        c.bezierCurveTo(-r*.29,-r-height,r*.18,-r-height,r*.075,-r*.96);
-                        c.strokeStyle='#f3431255';c.lineWidth=6;c.stroke();
-                        c.strokeStyle='#ffa131';c.lineWidth=1.3;c.stroke();
+                    this.plasma??=Array.from({length:7},(_,i)=>this.prominence(i));
+                    c.save();c.rotate(t*.018);c.globalCompositeOperation='lighter';
+                    const corona=c.createRadialGradient(0,0,r*.98,0,0,r*1.26);
+                    corona.addColorStop(0,'#ffae3ec9');corona.addColorStop(.12,'#ff561c67');
+                    corona.addColorStop(.38,'#de300b24');corona.addColorStop(1,'#b51c0000');
+                    c.fillStyle=corona;c.fillRect(-1.26*r,-1.26*r,2.52*r,2.52*r);
+                    for(let i=0;i<32;i++){
+                        const p=this.dust[i],angle=full*(i+.74*p.x)/32;
+                        const pulse=.5+.5*Math.sin(t*(.21+p.x*.19)+i*13);
+                        const span=r*(.28+.39*p.y),rise=r*(.05+(.09+.28*p.y**2)*pulse)*(1+.35*this.energy);
+                        c.save();c.rotate(angle);c.translate(0,-r);
+                        c.globalAlpha=.53+.45*pulse;
+                        c.drawImage(this.plasma[i%7],-span/2,-rise,span,rise*8/7);
+                        c.transform(-.71,0,.22*Math.sin(t*.27+i),1,0,0);
+                        c.globalAlpha=.27+.36*(1-pulse);
+                        c.drawImage(this.plasma[(i+3)%7],-span/2,-rise*.75,span,rise*6/7);
+                        c.restore();
                     }
                     c.restore();
-                    sphere(r,t*.018);c.beginPath();c.arc(0,0,r,0,full);c.strokeStyle='#ffb659';c.lineWidth=3;c.stroke();
+                    sphere(r,t*.018);
+                    const limb=c.createRadialGradient(0,0,r*.91,0,0,r*1.008);
+                    limb.addColorStop(0,'#ff510000');limb.addColorStop(.83,'#ff922551');
+                    limb.addColorStop(.91,'#ffce79ce');limb.addColorStop(1,'#ff7a1500');
+                    c.fillStyle=limb;c.fillRect(-r*1.01,-r*1.01,2.02*r,2.02*r);
                     for(let i=0;i<9;i++){
                         const p=this.dust[i];glow(r*Math.sin(a+i)*.85,-r*p.y*.7,r*.17,'#ff7524',.5);
                     }
