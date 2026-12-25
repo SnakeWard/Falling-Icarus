@@ -1624,23 +1624,68 @@
             }
         }
 
-        const ATTACK_PATTERNS=['Counter-Rings','Figure Eight','Zigzag'];
-        function patternIndex(round,wave){
-            return (round+wave-2)%ATTACK_PATTERNS.length;
+        const ATTACK_PATTERNS=['Counter-Rings','Figure Eight','Zigzag','Trinity Knot','Scallop Dive','Serpent'];
+        class FormationPlanner {
+            constructor(seed){
+                // A separate stream preserves the ladder, loot and evolution seed.
+                this.seed=seed+'|routes|'+crypto.getRandomValues(new Uint32Array(2)).join('-');
+                this.weights=ATTACK_PATTERNS.map(()=>1);
+                this.depthBias=0;
+                this.recent=[];
+                this.samples=[];
+            }
+            plan(round,wave,rows,formation){
+                const random=mulberry32(hashSeed([this.seed,round,wave,rows,formation].join('|')));
+                const weights=this.weights.map((v,i)=>this.recent.includes(i)?0:v);
+                let pick=random()*weights.reduce((a,b)=>a+b,0);
+                let kind=weights.findIndex(v=>(pick-=v)<0);
+                if(kind<0)kind=weights.findLastIndex(v=>v>0);
+                const deep=random()<.32+.07*(rows-3)+this.depthBias;
+                return {kind,deep,reverse:random()<.5?1:-1,offset:random(),
+                    width:.79+.21*random(),lean:random()*2-1,tempo:.93+.14*random(),
+                    bend:.19+.23*random(),lobes:random()<.5?3:4,
+                    depth:deep?.89+.11*random():.63+.21*random()};
+            }
+            launch(round,wave,rows,formation){
+                const route=this.plan(round,wave,rows,formation);
+                this.recent.unshift(route.kind);this.recent.length=Math.min(2,this.recent.length);
+                this.samples.push(route);
+                route.aliveSeconds=route.shots=route.time=0;
+                return route;
+            }
+            learn(){
+                // Compare equal eight-second windows. Ignore waves cut short by the boss.
+                const scores=this.weights.map(()=>[]);
+                let depth=0,n=0;
+                for(const route of this.samples){
+                    if(route.time<7.99&&!route.cleared)continue;
+                    const score=.75*Math.min(1,route.aliveSeconds/8)+.25*Math.min(1,route.shots/2);
+                    scores[route.kind].push(score);
+                    depth+=(route.deep?1:-1)*(score-.5);n++;
+                }
+                this.weights=this.weights.map((prior,i)=>{
+                    const a=scores[i];
+                    const evidence=a.length?a.reduce((x,y)=>x+y,0)/a.length:.5;
+                    return .35*prior+.65*(.4+1.2*evidence);
+                });
+                this.depthBias=Math.max(-.16,Math.min(.16,.35*this.depthBias+.65*depth/Math.max(1,n)));
+                this.samples=[];
+            }
         }
 
         // A wave keeps its slots as ships die. Survivors never jump to fill gaps.
         class AttackFormation {
-            constructor(round,wave,rows,cols){
-                this.kind=patternIndex(round,wave);
+            constructor(round,wave,rows,cols,route){
+                this.route=route;
+                this.kind=route.kind;
                 this.name=ATTACK_PATTERNS[this.kind];
                 this.count=rows*cols;
                 this.cols=cols;
                 this.rows=rows;
                 this.age=0;
-                this.reverse=(Math.floor((wave-1)/3)+round)%2?1:-1;
+                this.reverse=route.reverse;
                 this.pressure=1-Math.exp(-(wave-1)/5);
-                this.speed=(.84+.12*(rows-3))*(1+.58*this.pressure+.2*(1-Math.exp(-(round-1)/12)));
+                this.speed=route.tempo*(.84+.12*(rows-3))*(1+.58*this.pressure+.2*(1-Math.exp(-(round-1)/12)));
                 this.layers=rows>=5?3:2;
                 this.entry=1.32/Math.sqrt(this.speed);
             }
@@ -1664,23 +1709,43 @@
                 e.slot=slot;
             }
 
-            step(dt,w,h){
+            // Shared parametric paths for both the guide and the moving ships.
+            point(a){
+                const {bend,lobes}=this.route;
+                const x=Math.sin(a),y=Math.cos(a);
+                if(this.kind===3){
+                    const knot=1.25+bend;
+                    return [(x+knot*Math.sin(2*a))/(1+knot),(y-knot*Math.cos(2*a))/(1+knot)];
+                }
+                if(this.kind===4)return [x,(y+bend*Math.cos(lobes*2*a))/(1+bend)];
+                if(this.kind===5)return [x*.42+.58*Math.sin(y*(lobes-1)*.55*Math.PI+this.route.lean),y];
+                return [x,Math.sin(2*a)*(1-bend*.45*y)/(1+bend*.45)];
+            }
+
+            step(dt,w,h,ceiling){
                 this.age+=dt;
-                this.cx=w/2;
-                this.top=69;
-                const bottom=Math.min(h-142,h*(.60+.085*this.pressure+.012*(this.rows-3)));
-                this.range=(bottom-this.top)/2;
-                this.cy=this.top+this.range;
-                this.rx=Math.min(this.cx-28,335);
+                const route=this.route;
+                route.time=Math.min(8,route.time+dt);
+                const top=Math.min(69,ceiling*.4);
+                const bottom=Math.max(top+1,Math.min(ceiling,top+(h-108-top)*route.depth));
+                if(w===this.w&&bottom===this.bottom&&top===this.top)return;
+                this.w=w;this.bottom=bottom;this.top=top;
+                this.range=(bottom-top)/2;this.cy=top+this.range;
+                const span=Math.max(1,Math.min(w/2-28,335));
+                this.rx=span*route.width;
+                this.cx=w/2+(span-this.rx)*route.lean;
                 this.r=Math.min(this.rx,this.range);
-                if(this.kind!==1 || (w===this.w && h===this.h))return;
-                // Equal arc length keeps the line moving evenly through both lobes.
-                this.w=w;this.h=h;
+                if(this.kind===0&&route.deep)this.cy=bottom-this.r;
+                if(this.kind===0||this.kind===2)return;
+                // Steering changes the safety boundary, not the slot sequence.
+                if(this.path && this.pathWidth===w && this.pathHeight===h)return;
+                this.pathWidth=w;this.pathHeight=h;
+                // Resample by arc length to keep the spacing even through tight bends.
                 const distances=[0];
-                let x=0,y=0;
+                let [x,y]=this.point(0);
                 for(let i=1;i<=256;i++){
-                    const a=i*Math.PI/128,nx=this.rx*Math.sin(a),ny=this.range*Math.sin(2*a);
-                    distances.push(distances[i-1]+Math.hypot(nx-x,ny-y));
+                    const [nx,ny]=this.point(i*Math.PI/128);
+                    distances.push(distances[i-1]+Math.hypot((nx-x)*this.rx,(ny-y)*Math.max(1,(h-177)*route.depth/2)));
                     x=nx;y=ny;
                 }
                 this.path=[0];
@@ -1710,7 +1775,7 @@
                     ctx.beginPath();
                     for(let i=0;i<=128;i++){
                         const a=i*Math.PI/64;
-                        ctx.lineTo(this.rx*Math.sin(a),this.range*Math.sin(2*a));
+                        const [x,y]=this.point(a);ctx.lineTo(this.rx*x,this.range*y);
                     }
                     ctx.stroke();
                 }
@@ -1728,25 +1793,26 @@
                 let x,y,attack;
                 if(this.kind===0){
                     const k=s.layer,r=this.r*k/this.layers;
-                    const a=s.angle+dir*(k%2?1:-1)*t*(1.18-.48*k/this.layers);
+                    const a=s.angle+this.route.offset*2*Math.PI+dir*(k%2?1:-1)*t*(1.18-.48*k/this.layers);
                     x=this.cx+r*Math.cos(a);
                     y=this.cy+r*Math.sin(a);
                     attack=Math.sin(a)>.45;
-                }else if(this.kind===1){
+                }else if(this.kind!==2){
                     // A half-slot gap separates opposite passes on even-sized waves.
                     const gap=this.count%2?0:.5;
-                    const u=(s.index/(this.count+gap)+dir*t*.105)%1;
+                    const u=(this.route.offset+s.index/(this.count+gap)+dir*t*.105)%1;
                     const p=(u<0?1+u:u)*256,j=Math.min(255,Math.floor(p));
                     const a=this.path[j]+(this.path[j+1]-this.path[j])*(p-j);
-                    x=this.cx+this.rx*Math.sin(a);
-                    y=this.cy+this.range*Math.sin(2*a);
-                    attack=Math.abs(Math.sin(a))<.27;
+                    const [px,py]=this.point(a);
+                    x=this.cx+this.rx*px;
+                    y=this.cy+this.range*py;
+                    attack=this.kind===1?Math.abs(px)<.27:py>.44;
                 }else{
                     const col=s.index%this.cols,row=Math.floor(s.index/this.cols);
                     const reach=Math.min(this.rx*.32,43+this.pressure*22);
                     const pace=.53+.046*((row*7)%5);
                     // Adjacent pilots turn in sequence without overtaking their neighbors.
-                    const phase=t*pace+row*.65+col*.048+.013*Math.sin(t*1.6+s.index);
+                    const phase=this.route.offset+t*pace+row*.65+col*.048+.013*Math.sin(t*1.6+s.index);
                     const turn=1-4*Math.abs(phase%1-.5);
                     x=this.cx+(2*col/(this.cols-1)-1)*(this.rx-reach)+dir*(row%2?1:-1)*reach*turn;
                     y=this.top+this.range*2*(row+.5+.45*Math.sin(phase*Math.PI*2))/this.rows;
@@ -3854,6 +3920,8 @@
                 const seedText = this.dom.seedInput.value.trim().toUpperCase() || 'ICARUS-77';
                 this.dom.seedInput.value = seedText;
                 this.ladder = new LogicLadder(seedText);
+                this.routes=new FormationPlanner(seedText);
+                this.attackFormation=null;
                 this.runRng = mulberry32(hashSeed(seedText) ^ 0x51F15EED);
                 this.fxRng = mulberry32(hashSeed(seedText) ^ 0xC0FFEE11);
 
@@ -4055,9 +4123,8 @@
                 this.dom.intelBoss.textContent = isGauntlet
                     ? (this.round===40?'ASCENDANCY • TWO PAIRS + MOTHERSHIP':'4-STAGE MEGA GAUNTLET')
                     : (nextMega ? `MEGA: ${nextMega.name} (${this.enemyHealth(nextMega.baseHp*(EVOLVED_MEGA[this.round]?3:1))} HP)` : `BOSS: ${nextRung.boss.name} (${this.enemyHealth(nextRung.bossHp)} HP)`);
-                this.dom.intelMutator.textContent = isGauntlet
-                    ? `${ATTACK_PATTERNS[patternIndex(nextRung.round,1)]} • ${nextRung.mutator.name}`
-                    : `${ATTACK_PATTERNS[patternIndex(nextRung.round,1)]} • ${nextRung.mutator.name} • 1:00`;
+                const preview=this.routes.plan(nextRung.round,1,this.difficulty.rows,nextRung.formation.id);
+                this.dom.intelMutator.textContent=ATTACK_PATTERNS[preview.kind]+' • '+nextRung.mutator.name+(isGauntlet?'':' • 1:00');
                 this.dom.intelWeak.textContent = nextMega ? `WEAK: ${nextMega.weak.join('/')}` : `WEAK: ${nextRung.boss.weak.join('/')}`;
 
                 if(nextRung.evolution){
@@ -4508,7 +4575,7 @@
                                 ROUND ${rung.round} ${isCurrent ? '(ACTIVE)' : ''}
                             </span>
                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-950 text-cyan-300 border border-slate-700">
-                                ${ATTACK_PATTERNS[patternIndex(rung.round,1)]}
+                                ${isCurrent && !this.boss && this.attackFormation ? this.attackFormation.name : 'Adaptive routes'}
                             </span>
                         </div>
                         <div class="text-[11px] text-slate-300 mb-1">
@@ -4585,10 +4652,10 @@
                 this.shockwaves = [];
                 this.dom.bossHud.classList.add('hidden');
 
-                this.showToast(this.currentRung.evolution ? ATTACK_PATTERNS[patternIndex(roundNum,1)]+' • '+this.evolutionBrief(this.currentRung.evolution) : timed
-                    ? `Round ${roundNum}: 1:00 • ${ATTACK_PATTERNS[patternIndex(roundNum,1)]} • ${this.currentRung.mutator.name}`
-                    : `Round ${roundNum}: ${ATTACK_PATTERNS[patternIndex(roundNum,1)]} • ${this.currentRung.mutator.name}`);
                 this.spawnWave();
+                this.showToast(this.currentRung.evolution ? this.attackFormation.name+' • '+this.evolutionBrief(this.currentRung.evolution) : timed
+                    ? `Round ${roundNum}: 1:00 • ${this.attackFormation.name} • ${this.currentRung.mutator.name}`
+                    : `Round ${roundNum}: ${this.attackFormation.name} • ${this.currentRung.mutator.name}`);
                 this.syncManualControls();
                 this.updateHUD();
             }
@@ -4636,7 +4703,8 @@
                 const order=plan?.order || FLIGHT;
                 const cols = !timed || this.waveIndex >= 4 ? 7 : this.waveIndex === 1 ? 5 : 6;
                 const rows = this.difficulty.rows;
-                this.attackFormation=new AttackFormation(this.round,this.waveIndex,rows,cols);
+                const route=this.routes.launch(this.round,this.waveIndex,rows,rung.formation.id);
+                this.attackFormation=new AttackFormation(this.round,this.waveIndex,rows,cols,route);
                 // Leave maneuvering room below the lowest chevron on short screens.
                 const extra = rung.formation.id === 'chevron' ? (cols - 1) * 7 : 0;
                 const depthScale = Math.min(1, (this.height * .68 - 78) / ((rows - 1) * 42 + extra));
@@ -5280,6 +5348,7 @@
                 ctx.restore();
             }
             spawnBoss() {
+                this.routes.learn();
                 this.formationActive = false;
                 this.formationBreakPending = false;
                 this.holdingLine = false;
@@ -7310,7 +7379,11 @@
             }
 
             updateEnemies(dt) {
-                if(!this.boss)this.attackFormation?.step(dt,this.width,this.height);
+                // Routes never read player coordinates. Only the safety boundary can move up.
+                const formation=!this.boss && this.attackFormation;
+                const limit=Math.max(28,Math.min(this.height-108,this.player.y-56));
+                if(formation)formation.step(dt,this.width,this.height,limit);
+                const measuring=formation && this.wavePending && formation.age<=8;
                 const rung = this.currentRung;
                 for (let i = this.enemies.length - 1; i >= 0; i--) {
                     const e = this.enemies[i];
@@ -7322,7 +7395,9 @@
                     const speedMult = e.chillTimer > 0 ? 0.55 : 1.0;
                     if (e.chillTimer > 0) e.chillTimer -= dt;
 
+                    if(e.slot && measuring)formation.route.aliveSeconds+=dt/formation.count;
                     if (e.retreating) {
+                        if(e.slot)e.y=Math.min(e.y,limit);
                         e.y -= 220 * dt;
                         e.x += Math.sin(e.phase) * 36 * dt;
                         if (e.y < -40) e.dead = true;
@@ -7337,6 +7412,9 @@
 
                     if(e.slot){
                         this.attackFormation.move(e,dt,speedMult);
+                        // Enforce clearance even during a freeze, resize or Evolve surge.
+                        e.y=Math.min(e.y,limit);
+                        e.x=Math.max(18,Math.min(this.width-18,e.x));
                     } else if (e.y < e.targetY) {
                         e.y = Math.min(e.targetY,e.y + 80 * dt);
                     } else if(e.type==='warden') {
@@ -7368,6 +7446,7 @@
                         if(e.type==='lancer' && !this.mutationDue(e) && e.fireCooldown<=0 && !e.charging) e.charging=.66;
                         if(e.charging) e.charging=Math.max(0,e.charging-dt*speedMult);
                         if(e.fireCooldown<=0 && !e.charging) {
+                            if(e.slot&&measuring)formation.route.shots+=1/formation.count;
                             this.fireAlien(e);
                             e.fireCooldown=(2.5+(e.shotRng||this.runRng)()*2.5)*ALIENS[e.type].delay;
                         }
@@ -8247,6 +8326,7 @@
 
                 // Count each formation once, before the timer can order a withdrawal.
                 if(this.wavePending && !this.boss && this.enemies.every(e=>e.dead)){
+                    this.attackFormation.route.cleared=true;
                     this.clearedWaves++;
                     this.wavePending=false;
                 }
