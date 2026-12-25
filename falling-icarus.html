@@ -3684,9 +3684,15 @@
 
         const flightTime=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 
+        // Limit instant recovery from simultaneous kills without delaying single kills.
+        const WAR_SIPHON={burst:9,refill:3,perKill:3};
+        const WAR_NIMBUS_DELAY=1.5;
+
         class ForeverWar {
             constructor(game){
                 this.g=game;
+                this.siphonReserve=WAR_SIPHON.burst;
+                this.nimbusDelay=0;
                 this.time=this.kills=this.taps=this.switches=this.pilotSeconds=0;
                 this.mode='auto';this.stacks=[];this.rewardIn=7;this.supplyIn=24;
                 this.dropBag=[];this.musicBag=[];this.controlCredit=0;
@@ -4896,7 +4902,7 @@
                     orbMult: 1 + core.stats.orbMult,
                     cryoInfuse: core.stats.cryoInfuse,
                     dmgReduction: shield.stats.dmgReduction,
-                    siphonOnKill: shield.stats.siphonOnKill,
+                    siphonOnKill: this.war && shield.id==='kinetic_siphon' ? WAR_SIPHON.perKill : shield.stats.siphonOnKill,
                     extraInvuln: shield.stats.extraInvuln,
                     reflectArc: shield.stats.reflectArc,
                     safetyMargin: ai.stats.safetyMargin,
@@ -5300,7 +5306,11 @@
                         name: mod.name,
                         badge: slotKey.toUpperCase(),
                         color: mod.color,
-                        desc: mod.desc,
+                        desc: this.war && mod.id==='kinetic_siphon'
+                            ? 'Restores up to +'+WAR_SIPHON.perKill+' shield per kill. Reserve holds '+WAR_SIPHON.burst+' and refills at '+WAR_SIPHON.refill+'/s.'
+                            : this.war && mod.id==='nimbus'
+                            ? mod.desc+' Hits halve total shield recharge for '+WAR_NIMBUS_DELAY+'s.'
+                            : mod.desc,
                         unlocked,
                         equipped,
                         cost: mod.cost,
@@ -6721,8 +6731,18 @@
                 if (p.overpowerTimer > 0) p.overpowerTimer -= dt;
 
                 // Module-driven Shield & Hull Regeneration remains independent of authority.
+                let rechargeTime=dt;
+                if(this.war){
+                    const war=this.war;
+                    if(c.siphonOnKill>0)war.siphonReserve=Math.min(WAR_SIPHON.burst,war.siphonReserve+dt*WAR_SIPHON.refill);
+                    if(war.nimbusDelay>0){
+                        const slowed=Math.min(dt,war.nimbusDelay);
+                        war.nimbusDelay-=slowed;
+                        rechargeTime-=slowed*.5;
+                    }
+                }
                 if (p.shield < p.maxShield) {
-                    p.shield = Math.min(p.maxShield, p.shield + dt * c.shieldRegen);
+                    p.shield = Math.min(p.maxShield, p.shield + rechargeTime * c.shieldRegen);
                 }
                 if (c.hpRegen > 0 && p.hp < p.maxHp) {
                     p.hp = Math.min(p.maxHp, p.hp + dt * c.hpRegen);
@@ -7374,7 +7394,10 @@
                     if (!this.war && this.runRng() < this.difficulty.dropRate) this.scrap += scrapGain;
 
                     if (this.player.computed.siphonOnKill > 0) {
-                        this.player.shield = Math.min(this.player.maxShield, this.player.shield + this.player.computed.siphonOnKill);
+                        const p=this.player;
+                        const gain=Math.min(p.maxShield-p.shield,p.computed.siphonOnKill,this.war?.siphonReserve??Infinity);
+                        p.shield+=gain;
+                        if(this.war)this.war.siphonReserve-=gain;
                     }
 
                     this.sound.playExplosion(2 * e.x / this.width - 1, 1);
@@ -7808,6 +7831,7 @@
                 const p = this.player;
                 if (p.invulnTimer > 0) return;
 
+                if(this.war && p.modules.shield==='nimbus' && rawAmount>0)this.war.nimbusDelay=WAR_NIMBUS_DELAY;
                 const shielded=this.shieldOnline();
                 let amount = rawAmount * this.difficulty.damage * (1 - (p.computed.dmgReduction || 0));
                 this.sound.playHit(p.shield >= amount && shielded);
