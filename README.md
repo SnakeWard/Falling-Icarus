@@ -8,6 +8,8 @@ Download and extract the repository, then open [falling-icarus.html](falling-ica
 
 Choose Mortal, Guardian, Archangel or Seraphim. Higher difficulties add enemy rows and reduce supply drops while increasing score multipliers. Defeat the level 20 boss to unlock Evolve.
 
+On your first flight, choose who steers and who fires: you, the autopilot or a mix. Flying manually raises the score multiplier. Change it before any round in the hangar's CTRL tab.
+
 ## Forever War
 
 Select Forever War on the title screen and choose a difficulty. The preflight hangar includes all parts, weapon choices, cosmetics and three orbs. This loadout is separate from Campaign and Evolve. Weapons start at level 1 each flight and retain earned XP when swapped. Matching orb weapons share their own progression.

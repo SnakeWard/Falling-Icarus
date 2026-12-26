@@ -242,17 +242,6 @@
         #boss-hp-bar {
             box-shadow: 0 0 12px rgba(251, 113, 133, 0.65);
         }
-        .phase-pip {
-            width: 18px;
-            height: 3px;
-            border-radius: 99px;
-            background: #334155;
-            transition: background 180ms ease, box-shadow 180ms ease;
-        }
-        .phase-pip.active {
-            background: #fb7185;
-            box-shadow: 0 0 8px rgba(251,113,133,0.8);
-        }
         #boss-announcement {
             background: linear-gradient(90deg, transparent, rgba(2,6,23,0.88) 18%, rgba(2,6,23,0.88) 82%, transparent);
             text-shadow: 0 0 18px currentColor;
@@ -620,11 +609,24 @@
         /* The stage centers the alert once. Animation is local to that position. */
         #boss-announcement {width:100%;padding-inline:12px;overflow-wrap:anywhere;text-wrap:balance;line-height:1.25}
         #announce-title {font-size:clamp(15px,4.6vw,22px);letter-spacing:.035em}
-        #boss-hud>div:first-child {display:grid;grid-template-columns:1fr auto;gap:3px 8px}
-        #boss-hud>div:first-child>div {display:contents}
-        #boss-name {grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;text-overflow:clip;line-height:1.25;font-size:11px}
-        #boss-phase-badge {justify-self:start}
-        #boss-hp-text {justify-self:end}
+        #boss-hud {top:8px;left:8px;right:8px;padding:6px 10px;border-radius:11px;font-size:10px;line-height:1.3;font-weight:700}
+        .boss-row {display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+        .boss-status {display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+        #boss-name {min-width:0;overflow-wrap:anywhere;line-height:1.25;font-size:11px;font-weight:800;color:#fb7185}
+        #boss-phase-badge {color:var(--phase,#fde68a);font-size:9px;letter-spacing:.06em}
+        #boss-hp-text {color:#fecdd3;font-variant-numeric:tabular-nums}
+        .boss-track {height:6px;margin:4px 0;border-radius:9px;overflow:hidden;background:#020617;box-shadow:0 0 0 1px #f43f5e55}
+        #boss-hp-bar {height:100%;width:100%;transition:width 100ms}
+        .boss-match .weak {color:#6ee7b7;margin-right:7px}
+        .boss-match .resist {color:#fda4af}
+        .boss-match b {color:#fff}
+        #boss-armor {white-space:nowrap;font-size:9px;letter-spacing:.05em}
+        #boss-defense {font-size:9px;letter-spacing:.05em}
+        #boss-attack {font-size:9px;letter-spacing:.04em}
+        #boss-notice {margin-top:4px;padding-top:4px;border-top:1px solid #64748b55;font-size:10px;font-weight:600;color:#fde68a;animation:bossNotice .25s ease-out}
+        #boss-notice b {color:var(--notice,#fb7185);font-weight:800;letter-spacing:.05em}
+        #boss-notice.lore {font-style:italic;font-weight:400}
+        @keyframes bossNotice {from{opacity:0}}
         #boss-attack,#boss-defense,#intel-boss,#hangar-title {white-space:normal;overflow-wrap:anywhere;min-width:0}
         #boss-attack {text-align:right}
         #toast-box {max-width:calc(100% - 24px);width:max-content;white-space:normal;text-align:center;overflow-wrap:anywhere;border-radius:12px}
@@ -760,40 +762,28 @@
             <canvas id="game-canvas"></canvas>
 
             <!-- Boss Telemetry Banner (Visible during Boss Fights) -->
-            <div id="boss-hud" class="hidden absolute top-2.5 left-2.5 right-2.5 hud-glass rounded-xl p-2.5 border-rose-500/40 pointer-events-none z-10">
-                <div class="flex items-center justify-between gap-2 mb-1">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                        <span id="boss-name" class="font-display text-[10px] sm:text-sm font-extrabold text-rose-400 tracking-[-0.02em] sm:tracking-wide truncate">BOSS</span>
-                        <span id="boss-phase-badge" class="px-1.5 py-0.5 rounded bg-rose-950/90 border border-rose-500/50 text-[9px] font-bold text-rose-200 whitespace-nowrap">PHASE 1</span>
-                    </div>
-                    <span id="boss-hp-text" class="text-[10px] font-bold text-rose-200 whitespace-nowrap">0 / 0</span>
+            <div id="boss-hud" class="hidden absolute hud-glass pointer-events-none z-10">
+                <div class="boss-row">
+                    <span id="boss-name" class="font-display">BOSS</span>
+                    <span class="boss-status">
+                        <span id="boss-phase-badge">PHASE 1</span>
+                        <span id="boss-hp-text">0 / 0</span>
+                    </span>
                 </div>
-                <div class="h-2.5 w-full rounded-full bg-slate-950 overflow-hidden border border-rose-500/40 mb-1.5">
-                    <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400 transition-all duration-100" style="width: 100%"></div>
+                <div class="boss-track"><div id="boss-hp-bar" class="bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400"></div></div>
+                <div class="boss-row">
+                    <span class="boss-match"><span class="weak">WEAK <b id="boss-weak"></b></span> <span class="resist">RESIST <b id="boss-resist"></b></span></span>
+                    <span id="boss-armor">ARMOR 2/2</span>
                 </div>
-                <div class="flex flex-wrap items-center justify-between gap-1 text-[10px]">
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-emerald-300 font-bold">WEAK: <span id="boss-weak" class="text-white"></span></span>
-                        <span class="text-slate-600">|</span>
-                        <span class="text-rose-300 font-bold">RESIST: <span id="boss-resist" class="text-white"></span></span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span id="boss-armor" class="text-[9px] font-bold tracking-wider text-cyan-300">ARMOR 2/2</span>
-                        <div id="boss-phase-pips" class="flex items-center gap-1">
-                            <span class="phase-pip active"></span>
-                            <span class="phase-pip"></span>
-                            <span class="phase-pip"></span>
-                        </div>
-                    </div>
+                <div class="boss-row">
+                    <span id="boss-defense">Next protocol</span>
+                    <span id="boss-attack" class="font-display">CALIBRATING</span>
                 </div>
-                <div class="mt-1.5 flex items-center justify-between gap-2 rounded-md bg-slate-950/65 px-2 py-1 border border-slate-800/80">
-                    <span id="boss-defense" class="text-[8px] uppercase tracking-[0.14em] text-slate-500 whitespace-nowrap">Next protocol</span>
-                    <span id="boss-attack" class="font-display text-[9px] font-bold tracking-wider text-amber-300 truncate">CALIBRATING</span>
-                </div>
-                <p id="boss-lore" class="mt-1 text-[10px] italic text-amber-200/85 truncate"></p>
+                <!-- Intro lore, then phase changes. Closes itself so the fight stays clear. -->
+                <p id="boss-notice" class="hidden" role="status"><b id="boss-notice-title"></b> <span id="boss-notice-text"></span></p>
             </div>
 
-            <!-- Cinematic phase / protocol announcement -->
+            <!-- Boss arrival announcement -->
             <div id="boss-announcement" class="hidden absolute left-1/2 top-[43%] -translate-x-1/2 -translate-y-1/2 w-full px-3 py-4 text-center pointer-events-none z-20">
                 <div id="announce-kicker" class="text-[9px] font-bold tracking-[0.35em] text-rose-300 mb-1">PHASE TRANSITION</div>
                 <div id="announce-title" class="font-display text-xl sm:text-2xl font-black tracking-wider text-white">ARMOR UNBOUND</div>
@@ -808,7 +798,7 @@
                 SKIP // SPACE
             </button>
 
-            <!-- Post-Round-10 manual flight and gunnery layer -->
+            <!-- Manual flight and gunnery layer -->
             <div id="manual-controls" class="hidden absolute inset-0 pointer-events-none">
                 <div id="manual-joystick" class="touch-control hidden absolute left-4 bottom-4 pointer-events-auto" role="application" aria-label="Manual steering joystick">
                     <div id="manual-stick"></div>
@@ -891,7 +881,7 @@
                 <button id="btn-start" type="button">✦ &nbsp; ENTER HANGAR &nbsp; ✦</button>
                 <button data-hall type="button">♛ Global Scores</button>
                 <div data-play-count hidden style="color:#e3c997;font:600 11px/1.5 monospace;letter-spacing:.12em;text-transform:uppercase"></div>
-                <p class="launch-tip"><span id="supply-tip">Tap capsules for shields, buffs and Scrap.</span><br><span id="mode-tip">Clear round 10 for manual controls and 20 for Evolve.</span></p>
+                <p class="launch-tip"><span id="supply-tip">Tap capsules for shields, buffs and Scrap.</span><br><span id="mode-tip">Fly it yourself or use autopilot. Clear round 20 for Evolve.</span></p>
             </section>
 
             <!-- Between-Round Modular Ship Hangar -->
@@ -949,13 +939,13 @@
                 </div>
 
                 <!-- Hangar Category Tabs -->
-                <div id="hangar-tabs" class="mt-2 grid grid-cols-5 gap-1 shrink-0">
+                <div id="hangar-tabs" class="mt-2 grid grid-cols-6 gap-1 shrink-0">
                     <button type="button" data-tab="arsenal" class="hangar-tab hangar-tab-active py-1.5 rounded-lg font-display text-[10px] font-bold">ARSENAL</button>
                     <button type="button" data-tab="airframe" class="hangar-tab py-1.5 rounded-lg font-display text-[10px] font-bold">FRAME</button>
                     <button type="button" data-tab="systems" class="hangar-tab py-1.5 rounded-lg font-display text-[10px] font-bold">SYSTEMS</button>
                     <button type="button" data-tab="orbs" class="hangar-tab py-1.5 rounded-lg font-display text-[10px] font-bold">ORBS</button>
                     <button type="button" data-tab="look" class="hangar-tab py-1.5 rounded-lg font-display text-[10px] font-bold">LOOK</button>
-                    <button type="button" data-tab="control" id="hangar-control-tab" class="hangar-tab hidden py-1.5 rounded-lg font-display text-[9px] font-bold text-amber-200">CTRL</button>
+                    <button type="button" data-tab="control" id="hangar-control-tab" class="hangar-tab py-1.5 rounded-lg font-display text-[9px] font-bold text-amber-200">CTRL</button>
                 </div>
 
                 <!-- Scrollable Customization Body -->
@@ -974,16 +964,16 @@
                 </div>
             </section>
 
-            <!-- Round 10 Manual Override unlock ceremony -->
+            <!-- First-flight pilot choice -->
             <section id="screen-override-unlock" class="hidden absolute inset-0 bg-slate-950/97 backdrop-blur-lg flex flex-col items-center justify-center p-4 text-center z-[60] overflow-y-auto custom-scroll">
                 <div id="override-unlock-card" class="w-full max-w-md rounded-2xl border border-amber-400/55 bg-gradient-to-b from-slate-900 to-slate-950 p-4 shadow-2xl shadow-amber-500/10">
                     <div class="mx-auto mb-3 w-16 h-16 rounded-full border border-cyan-300/60 bg-cyan-950/50 flex items-center justify-center shadow-lg shadow-cyan-500/15">
-                        <span class="font-display text-2xl font-black text-cyan-200">10</span>
+                        <span class="font-display text-2xl font-black text-cyan-200">✦</span>
                     </div>
-                    <div class="text-[9px] font-bold uppercase tracking-[0.30em] text-amber-300 mb-1">Pilot authorization expanded</div>
-                    <h2 class="font-display text-xl sm:text-2xl font-black tracking-wide text-white">MANUAL OVERRIDE<br><span class="text-cyan-300">UNLOCKED</span></h2>
+                    <div class="text-[9px] font-bold uppercase tracking-[0.30em] text-amber-300 mb-1">Before your first flight</div>
+                    <h2 class="font-display text-xl sm:text-2xl font-black tracking-wide text-white">WHO <span class="text-cyan-300">FLIES?</span></h2>
                     <p class="mt-3 text-[11px] leading-relaxed text-slate-300">
-                        Round 10 is complete. Allocate flight and weapons authority between the predictive AI and yourself. Greater pilot responsibility earns a higher score multiplier.
+                        Fly and fire yourself, or hand either job to the AI. The more you do, the higher your score multiplier. You can change this before any round in the CTRL tab.
                     </p>
                     <div class="mt-4 grid grid-cols-2 gap-2 text-left">
                         <button type="button" data-override-mode="auto" class="control-mode-card rounded-xl p-2.5" style="--mode-color:#22d3ee">
@@ -1007,7 +997,6 @@
                             <span class="block mt-1.5 font-display text-[10px] font-bold text-white">SCORE ×1.65</span>
                         </button>
                     </div>
-                    <p class="mt-3 text-[9px] text-slate-500">Choose an allocation to enter the Round 11 Hangar. You can change it between rounds.</p>
                 </div>
             </section>
 
@@ -4131,12 +4120,12 @@
                     bossHpBar: document.getElementById('boss-hp-bar'),
                     bossWeak: document.getElementById('boss-weak'),
                     bossResist: document.getElementById('boss-resist'),
-                    bossLore: document.getElementById('boss-lore'),
+                    bossNotice: document.getElementById('boss-notice'),
+                    bossNoticeTitle: document.getElementById('boss-notice-title'),
+                    bossNoticeText: document.getElementById('boss-notice-text'),
                     bossAttack: document.getElementById('boss-attack'),
                     bossArmor: document.getElementById('boss-armor'),
                     bossDefense: document.getElementById('boss-defense'),
-                    phasePipContainer: document.getElementById('boss-phase-pips'),
-                    phasePips: Array.from(document.querySelectorAll('.phase-pip')),
                     announcement: document.getElementById('boss-announcement'),
                     announceKicker: document.getElementById('announce-kicker'),
                     announceTitle: document.getElementById('announce-title'),
@@ -4293,12 +4282,12 @@
             }
 
             loadControlProgress() {
-                const fallback = { unlocked: false, mode: 'auto' };
+                const fallback = { chosen: false, mode: 'auto' };
                 try {
                     const saved = JSON.parse(localStorage.getItem(CONTROL_STORAGE_KEY) || 'null');
-                    if (!saved || saved.unlocked !== true) return fallback;
+                    if (!saved || !(saved.chosen || saved.unlocked)) return fallback;
                     return {
-                        unlocked: true,
+                        chosen: true,
                         mode: CONTROL_MODES[saved.mode] ? saved.mode : 'auto'
                     };
                 } catch (_) {
@@ -4315,13 +4304,13 @@
             getControlMode(forActiveRound = false) {
                 if(this.war)return CONTROL_MODES[this.war.mode];
                 const id = forActiveRound ? this.roundControlMode : this.controlMode;
-                return this.controlProgress.unlocked ? (CONTROL_MODES[id] || CONTROL_MODES.auto) : CONTROL_MODES.auto;
+                return CONTROL_MODES[id] || CONTROL_MODES.auto;
             }
 
             setControlMode(modeId) {
                 if(this.war && this.state==='hangar'){this.war.controls(modeId);return true;}
-                if (!this.controlProgress.unlocked || !CONTROL_MODES[modeId] || this.state !== 'hangar') return false;
-                this.controlProgress.mode = modeId;
+                if (!CONTROL_MODES[modeId] || this.state !== 'hangar') return false;
+                this.controlProgress = { chosen: true, mode: modeId };
                 this.controlMode = modeId;
                 this.saveControlProgress();
                 this.sound.playPowerup(modeId === 'manual');
@@ -4354,7 +4343,7 @@
                     }
                     document.getElementById('mode-tip').textContent=this.modeSelect.value==='evolve'
                         ? 'Start at round 21 with your last winning build and a fresh score.'
-                        : 'Clear the round 20 gauntlet to unlock Evolve.';
+                        : 'Fly it yourself or use autopilot. Clear round 20 for Evolve.';
                 };
             }
 
@@ -4448,17 +4437,12 @@
             }
 
             syncControlTabs() {
-                const unlocked = !!this.war || this.controlProgress.unlocked;
-                if (!unlocked && this.hangarTab === 'control') this.hangarTab = 'arsenal';
-                this.dom.hangarControlTab.classList.toggle('hidden', !unlocked);
-                this.dom.hangarTabs.classList.remove('grid-cols-4', 'grid-cols-5', 'grid-cols-6');
-                this.dom.hangarTabs.classList.add(unlocked ? 'grid-cols-6' : 'grid-cols-5');
                 document.querySelectorAll('.hangar-tab').forEach(btn => {
                     btn.classList.toggle('hangar-tab-active', btn.dataset.tab === this.hangarTab);
                 });
             }
 
-            presentManualOverrideUnlock() {
+            choosePilot() {
                 this.hangarTab = 'control';
                 this.syncControlTabs();
                 this.refreshHangarUI();
@@ -4997,6 +4981,8 @@
                     this.player.hp=this.player.maxHp;
                     this.openHangar('EVOLVE • ROUND 21','Winning build restored • New score');
                 }else this.openHangar('PRE-FLIGHT HANGAR', 'Build Your Custom Icarus Before Round 1');
+                // Ask once who flies. The CTRL tab changes it before any later round.
+                if(!this.controlProgress.chosen)this.choosePilot();
             }
 
             /**
@@ -5612,7 +5598,7 @@
                 this.formationBreakPending = false;
                 this.holdingLine = false;
                 this.sound.setMusicKind(timed ? formationMusic : 'omega', timed);
-                this.roundControlMode = this.controlProgress.unlocked ? this.controlMode : 'auto';
+                this.roundControlMode = this.controlMode;
                 this.resetControlInput();
                 this.waveIndex = 0;
                 this.currentRung = this.ladder.getRung(roundNum);
@@ -5769,7 +5755,7 @@
                 b.targets=b.hardpoints.flatMap(ship=>[...ship.hardpoints,ship]);
                 b.maxHp=b.hp=b.hardpoints.reduce((total,s)=>total+s.hp,0);
                 this.dom.bossName.textContent=(stage+1)+'/3 • '+group.name.toUpperCase();
-                this.dom.bossLore.textContent=finale?'Destroy both orbiting guardians to breach the ward.':'Destroy both ships. Watch the crossing escorts.';
+                this.bossNotice('',finale?'Destroy both orbiting guardians to breach the ward.':'Destroy both ships. Watch the crossing escorts.','',7);
                 this.dom.bossPhaseBadge.textContent='STAGE '+(stage+1)+'/3';
                 this.updateBossHUD();
                 this.announceBoss('ASCENDANCY • '+(stage+1)+'/3',group.name.toUpperCase(),
@@ -5809,8 +5795,7 @@
                     survivors[0].wardActive=false;
                     survivors[0].attackTimer=.85;
                     this.enemyBullets=[];
-                    this.announceBoss('GUARDIANS FALLEN','MOTHERSHIP EXPOSED','WARD COLLAPSED • STRIKE THE CORE','#ffd985');
-                    this.dom.bossLore.textContent='The ward has collapsed.';
+                    this.bossNotice('MOTHERSHIP EXPOSED','Guardians fallen • Ward collapsed • Strike the core','#ffd985',5);
                 }else this.showToast(def.name+' DESTROYED');
                 this.updateBossHUD();
             }
@@ -6473,10 +6458,10 @@
                     ? `${this.boss.gauntletStage + 1}/${this.gauntlet.sequence.length} ${archetype.name}`
                     : `${archetype.name} — RND ${this.round}`;
                 this.dom.bossPhaseBadge.textContent = `PHASE 1/${this.boss.maxPhase}`;
-                this.dom.bossPhaseBadge.className = 'px-1.5 py-0.5 rounded bg-amber-950/90 border border-amber-500/50 text-[9px] font-bold text-amber-200 whitespace-nowrap';
+                this.dom.bossPhaseBadge.style.setProperty('--phase', '#fde68a');
                 this.dom.bossWeak.textContent = archetype.weak.join(' / ');
                 this.dom.bossResist.textContent = archetype.resist.join(' / ');
-                this.dom.bossLore.textContent = archetype.lon;
+                this.bossNotice('', archetype.lon, '', 6);
                 this.dom.bossAttack.textContent = 'THREAT ANALYSIS';
                 this.dom.bossHud.classList.remove('hidden');
                 this.updateBossHUD();
@@ -6506,7 +6491,6 @@
                     this.dom.bossWeak.textContent=focus?.archetype.weak.join('/')||'—';
                     this.dom.bossResist.textContent=focus?.archetype.resist.join('/')||'—';
                     this.dom.bossArmor.style.color=focus?.archetype.accent||'#fff';
-                    this.dom.phasePips.forEach((pip,i)=>pip.classList.toggle('active',i<=b.gauntletStage));
                     return;
                 }
                 const armorLeft = b.hardpoints ? b.hardpoints.filter(h => !h.dead).length : 0;
@@ -6525,17 +6509,17 @@
                     ? `${b.pendingAttack.name} • ${Math.max(0, b.pendingAttack.timer).toFixed(1)}s`
                     : b.attackName;
                 this.dom.bossAttack.style.color = b.pendingAttack ? '#fb7185' : '#fcd34d';
-                const phaseCount = b.maxPhase || 3;
-                if (this.dom.phasePipContainer.children.length !== phaseCount) {
-                    this.dom.phasePipContainer.innerHTML = '';
-                    for (let i = 0; i < phaseCount; i++) {
-                        const pip = document.createElement('span');
-                        pip.className = 'phase-pip';
-                        this.dom.phasePipContainer.appendChild(pip);
-                    }
-                    this.dom.phasePips = Array.from(this.dom.phasePipContainer.children);
-                }
-                this.dom.phasePips.forEach((pip, i) => pip.classList.toggle('active', i < b.phase));
+            }
+
+            // Mid-fight news goes inside the panel, so nothing covers the boss or the dodge lanes.
+            bossNotice(title, text, color = '#fb7185', seconds = 3.5) {
+                const box = this.dom.bossNotice;
+                this.dom.bossNoticeTitle.textContent = title;
+                this.dom.bossNoticeText.textContent = text;
+                box.style.setProperty('--notice', color);
+                box.classList.toggle('lore', !title);
+                box.classList.remove('hidden');
+                this.bossNoticeTimer = seconds;
             }
 
             announceBoss(kicker, title, subtitle, color = '#fb7185') {
@@ -7707,10 +7691,8 @@
                     this.spawnMegaDrones(b, 6);
                 }
                 this.dom.bossPhaseBadge.textContent = phaseData.badge;
-                this.dom.bossPhaseBadge.className = newPhase === 2
-                    ? 'px-1.5 py-0.5 rounded bg-orange-600/80 border border-orange-300 text-[9px] font-bold text-white whitespace-nowrap'
-                    : 'px-1.5 py-0.5 rounded bg-rose-600/85 border border-rose-200 text-[9px] font-bold text-white whitespace-nowrap';
-                this.announceBoss(phaseData.badge, phaseData.title, phaseData.sub, b.archetype.accent);
+                this.dom.bossPhaseBadge.style.setProperty('--phase', newPhase === 2 ? '#fdba74' : '#fda4af');
+                this.bossNotice(phaseData.title, phaseData.sub, b.archetype.accent);
             }
 
             defeatBoss() {
@@ -7910,20 +7892,9 @@
                 const previousCap=trainingTier(d.clearedRound).cap;
                 this.round = d.clearedRound + 1;
                 this.currentRung = this.ladder.getRung(this.round);
-                const unlockedNow = d.clearedRound >= 10 && !this.controlProgress.unlocked;
-                if (unlockedNow) {
-                    this.controlProgress.unlocked = true;
-                    this.controlProgress.mode = 'auto';
-                    this.controlMode = 'auto';
-                    this.roundControlMode = 'auto';
-                    this.saveControlProgress();
-                }
-
                 this.openHangar(
-                    unlockedNow ? 'MANUAL OVERRIDE UNLOCKED' : `${d.archetype.name} DEFEATED!`,
-                    unlockedNow
-                        ? `Round ${d.clearedRound} Cleared (+${d.bossScrap} Solar Scrap) — Choose Your Control Allocation`
-                        : `Round ${d.clearedRound} Cleared (+${d.bossScrap} Solar Scrap) — Refit for Round ${this.round}`
+                    `${d.archetype.name} DEFEATED!`,
+                    `Round ${d.clearedRound} Cleared (+${d.bossScrap} Solar Scrap) — Refit for Round ${this.round}`
                 );
                 if(ascended){
                     this.dom.hangarTitle.textContent='EVOLVE UNLOCKED';
@@ -7935,7 +7906,6 @@
                     if(ascended)this.showToast(reward);
                     else this.dom.hangarSubtitle.textContent=this.difficulty.name+' • '+reward+' • +'+d.bossScrap+' Scrap';
                 }
-                if (unlockedNow) this.presentManualOverrideUnlock();
             }
 
             shieldOnline(){
@@ -9271,6 +9241,10 @@
                 if (this.announcementTimer > 0) {
                     this.announcementTimer -= rawDt;
                     if (this.announcementTimer <= 0) this.dom.announcement.classList.add('hidden');
+                }
+                if (this.bossNoticeTimer > 0 && this.state !== 'paused') {
+                    this.bossNoticeTimer -= rawDt;
+                    if (this.bossNoticeTimer <= 0) this.dom.bossNotice.classList.add('hidden');
                 }
 
                 // Compute forward-motion warp multiplier:
@@ -11584,7 +11558,7 @@
                 playerHp: game.player ? game.player.hp : null,
                 foreverWar: game.war?{time:game.war.time,bosses:game.war.kills,taps:game.war.taps,
                     switches:game.war.switches,stacks:game.war.stacks.length,blend:game.war.blend||0}:null,
-                controlUnlocked: !!game.war || game.controlProgress.unlocked,
+                controlUnlocked: true,
                 controlMode: game.getControlMode().id,
                 roundControlMode: game.getControlMode(true).id,
                 scoreMultiplier: game.scoreFactor(),
