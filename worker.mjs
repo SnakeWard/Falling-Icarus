@@ -1,3 +1,4 @@
+import { galaxy } from './galaxy-service.mjs';
 import { DurableObject } from "cloudflare:workers";
 
 const tiers = ["Mortal","Guardian","Archangel","Seraphim"];
@@ -9,11 +10,13 @@ export default {
     const url=new URL(request.url);
     if(!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     if(url.pathname==="/api/plays" && request.method==="GET"){
-      const counts=await Promise.all(["global-v1","forever-war-v1"].map(key=>env.HALL.getByName(key).plays()));
-      return json({plays:counts[0]+counts[1]});
+      const counts=await Promise.all(["global-v1","forever-war-v1","galactic-war-v1"].map(key=>env.HALL.getByName(key).plays()));
+      return json({plays:counts[0]+counts[1]+counts[2]});
     }
     const start=url.pathname==="/api/runs";
-    if(!start && url.pathname!=="/api/scores")return error("Unknown endpoint",404);
+    const map=url.pathname==="/api/galaxy";
+    if(!map && !start && url.pathname!=="/api/scores")return error("Unknown endpoint",404);
+    if(map&&request.method==="GET")return json(await env.HALL.getByName("galactic-war-v1").territory("read"));
     const mode=url.searchParams.get("mode")||"campaign";
     if(!["campaign","war"].includes(mode))return error("Invalid flight mode");
     const war=mode==="war";
@@ -31,6 +34,12 @@ export default {
     const ip=request.headers.get("CF-Connecting-IP");
     if(ip && !(await env.WRITES.limit({key:ip})).success)return error("Too many attempts. Try again in a minute.",429);
     const data=await request.json().catch(()=>null);
+    if(map){
+      if(!data||!["launch","victory"].includes(data.action))return error("Invalid mission");
+      if(/bot|crawler|spider|headless/i.test(request.headers.get("User-Agent")||""))return error("Solo flights only",403);
+      const result=await env.HALL.getByName("galactic-war-v1").territory(data.action,data);
+      return json(result,result.error?409:200);
+    }
     if(!data || !tiers.includes(data.tier))return error("Invalid difficulty");
     if(start)return json(await board.begin(data.tier,!war&&data.evolve===true,data.countPlay===true && !/bot|crawler|spider|headless/i.test(request.headers.get("User-Agent")||"")));
     const {token,name,score,round}=data;
@@ -57,6 +66,9 @@ export class Hall extends DurableObject {
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, score INTEGER,
       round INTEGER, tier TEXT, evolve INTEGER);
       CREATE INDEX IF NOT EXISTS ranked ON scores(tier,score DESC,id);`);
+  }
+  territory(action,data={}){
+    return this.ctx.storage.transactionSync(()=>galaxy(this.sql,action,data));
   }
   plays(){
     return this.sql.exec("SELECT total FROM counters WHERE id=?",1).toArray()[0].total;

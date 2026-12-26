@@ -116,7 +116,7 @@ window.IcarusBlackBox=class {
         box.replaceChildren();
         const rows=[...this.rows.values()].sort((a,b)=>b.damage-a.damage);
         const total=key=>rows.reduce((n,r)=>n+r[key],0);
-        const mode=g.war?'Forever War':g.hall?.run?.evolve?'Evolve':'Campaign';
+        const mode=g.operation?'Galactic War':g.war?'Forever War':g.hall?.run?.evolve?'Evolve':'Campaign';
         const key='icarus-flight-v1:'+mode+':'+g.difficulty.name;
         let old={};
         try{old=JSON.parse(this.storage?.getItem(key))||{}}catch{}

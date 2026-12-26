@@ -749,6 +749,11 @@
         #squadron-panel progress{display:block;width:100%;height:6px;accent-color:var(--pilot)}
         #squadron-panel button:disabled{opacity:.55;cursor:default}
         #squadron-panel button:enabled:hover{background:#2a4364}
+        #galactic-map{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;overflow:hidden;border:0;background:#040915;color:#f7e2af}
+        #galactic-map::backdrop{background:#020610}
+        #stellar-root{display:block;height:100%;width:100%;overflow:auto;touch-action:auto}
+        #open-galaxy{background:#122335;border:1px solid #7088a4;color:#a3ebff;padding:5px 12px;font:600 11px system-ui;border-radius:6px;cursor:pointer}
+        #open-galaxy[hidden],[data-final][hidden]{display:none!important}
     </style>
 </head>
 <body>
@@ -951,7 +956,7 @@
                 <label class="mode-pick">FLIGHT MODE
                     <select id="run-mode">
                         <option value="campaign">Campaign • Round 1</option>
-                        <option value="evolve">Evolve • Clear 20</option><option value="war">Forever War • Endless</option>
+                        <option value="evolve">Evolve • Clear 20</option><option value="war">Forever War • Endless</option><option value="galaxy">Galactic War • Star map</option>
                     </select>
                 </label>
                 <fieldset id="difficulty">
@@ -997,6 +1002,7 @@
                         <span id="intel-mutator" class="truncate">Clear Sky • Solar Phalanx</span>
                         <span id="intel-weak" class="text-emerald-300 font-bold shrink-0 ml-2">WEAK: CRYO/PIERCE</span>
                     </div>
+                            <button type="button" id="open-galaxy" hidden>← Change destination</button>
                             <div id="sector-intel"></div>
                             <div id="intel-house" style="font-size:10px;line-height:1.35"></div>
                             <div style="display:flex;gap:4px"><button id="nemesis-open" style="flex:1" type="button" hidden>Command archive</button>
@@ -1167,6 +1173,10 @@
         <section></section>
     </dialog>
     <script defer src="engine/squadron.js"></script>
+    <dialog id="galactic-map" aria-label="Galactic War"><div id="stellar-root"></div></dialog>
+    <script defer src="engine/war-rules.js"></script>
+    <script defer src="engine/galaxy-map.js"></script>
+    <script defer src="engine/galaxy.js"></script>
     <script defer src="engine/terrain.js"></script>
     <script defer src="engine/blackbox.js"></script>
     <dialog id="forge-panel" aria-labelledby="forge-heading">
@@ -4481,12 +4491,19 @@
                 this.modeSelect.value='campaign';
                 this.modeSelect.options[1].textContent=this.evolveSave?'Evolve • Round 21':'Evolve • Clear 20';
                 this.modeSelect.onchange=()=>{
+                    const galactic=this.modeSelect.value==='galaxy';
+                    this.dom.btnStart.textContent=galactic?'✦  OPEN GALACTIC MAP  ✦':'✦  ENTER HANGAR  ✦';
+                    document.querySelector('[data-hall]').hidden=galactic;
                     const war=this.modeSelect.value==='war';
                     this.describeDifficulty?.(DIFFICULTIES[document.querySelector('#difficulty input:checked')?.value]||this.difficulty);
                     document.getElementById('supply-tip').textContent=war?'Tap falling rewards. Swap weapons and pilot mid-flight.':'Tap capsules for shields, buffs and Scrap.';
                     document.querySelector('[data-hall]').textContent=war?'♛ Forever War Scores':'♛ Global Scores';
                     if(war){
                         document.getElementById('mode-tip').textContent='All gear starts at Lv 1. Survive one continuous flight.';
+                        return;
+                    }
+                    if(galactic){
+                        document.getElementById('mode-tip').textContent='Select a front and defeat its flagship. Every victory advances the war.';
                         return;
                     }
                     document.getElementById('mode-tip').textContent=this.modeSelect.value==='evolve'
@@ -4557,6 +4574,7 @@
                     btn.addEventListener('click',()=>{
                         this.dom.screenGameOver.classList.add('hidden');
                         this.dom.screenPause.classList.add('hidden');
+                        this.operation=null;
                         this.state='title';
                         this.war?.next?.worker?.terminate();
                         this.war=null;
@@ -4747,7 +4765,7 @@
                     this.state = 'playing';
                     this.lastTime = performance.now();
                     this.squadron?.launch();
-                    this.hall.launch(event);
+                    if(this.operation)this.galaxy.launch(event);else this.hall.launch(event);
                     if(this.war)this.war.fly();else this.startRound(this.round);
                 });
 
@@ -4864,7 +4882,7 @@
 
                 // Keyboard equivalents keep every override fully playable on desktop.
                 window.addEventListener('keydown', (e) => {
-                    if(this.forge?.panel.open||this.hall.panel.open||e.target?.hasAttribute?.('data-hall'))return;
+                    if(this.galaxy?.dialog.open||this.forge?.panel.open||this.hall.panel.open||e.target?.hasAttribute?.('data-hall'))return;
                     if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.matches?.('input,textarea,select')){
                         this.forge?.open();return;
                     }
@@ -4997,16 +5015,21 @@
 
             }
 
-            startNewRun() {
+            startNewRun(operation=null) {
+                if(this.modeSelect.value==='galaxy'&&!operation){this.galaxy.open();return}
+                this.operation=operation;
+                document.getElementById('open-galaxy').hidden=!operation;
+                document.querySelector('[data-final]').hidden=!!operation;
+                this.dom.btnRetry.textContent=operation?'RETURN TO GALACTIC MAP':'REBUILD & FLY AGAIN';
                 const choice=document.querySelector('input[name="difficulty"]:checked');
                 this.difficulty=DIFFICULTIES[choice?.value] || DIFFICULTIES.guardian;
                 this.war?.next?.worker?.terminate();
                 this.war=this.modeSelect.value==='war'?new ForeverWar(this):null;
                 document.body.classList.toggle('war-run',!!this.war);
-                document.getElementById('flight-label').textContent=this.war?'∞':'RND';
+                document.getElementById('flight-label').textContent=operation?'SYS':this.war?'∞':'RND';
                 this.dom.hudScrap.previousElementSibling.textContent=this.war?'Taps':'Scrap';
-                this.dom.goRound.previousElementSibling.textContent=this.war?'Survival time':'Round Reached';
-                this.dom.btnLadder.style.display=this.war?'none':'';
+                this.dom.goRound.previousElementSibling.textContent=operation?'System':this.war?'Survival time':'Round Reached';
+                this.dom.btnLadder.style.display=(this.war||operation)?'none':'';
                 document.querySelector('[data-final]').textContent=this.war?'♛ Post score / Forever War':'♛ Post score / Global scores';
                 const d=this.difficulty;
                 document.querySelector('#screen-pause p').textContent=d.name+' • '+d.label+' • Difficulty bonus ×'+d.score;
@@ -5124,9 +5147,11 @@
 
                 const replay=this.modeSelect.value==='evolve' && this.evolveSave;
                 if(replay)this.restoreEvolution(replay);
-                this.currentRung=this.ladder.getRung(this.round);
+                if(operation)this.round=operation.system.rank;
+                this.currentRung=this.missionRung(this.round);
                 this.loadSavedIdentity();
                 this.war?.equip(this.player);
+                if(operation)this.galaxy.equip(this.player);
                 this.recomputeShipStats(true);
 
                 this.dom.screenTitle.classList.add('hidden');
@@ -5136,6 +5161,12 @@
                 this.dom.screenLadder.classList.add('hidden');
                 this.dom.bossHud.classList.add('hidden');
 
+                if(operation){
+                    this.hall.run=null;
+                    this.openHangar(operation.system.name.toUpperCase(),IcarusWarRules.missions[operation.mission].name+' • '+(operation.solo?'Solo':'Shared war'));
+                    if(!this.controlProgress.chosen)this.choosePilot();
+                    return;
+                }
                 this.hall.begin(d.name,!!replay,!!this.war);
                 if(this.war){
                     this.openHangar('FOREVER WAR','All gear unlocked • Choose your loadout');
@@ -5209,11 +5240,16 @@
             // ========================================================================
             // BETWEEN-ROUND HANGAR & MODULAR SHIPWRIGHT UI
             // ========================================================================
+            missionRung(round){
+                const rung=this.ladder.getRung(round);
+                return this.operation?this.galaxy.rung(rung):rung;
+            }
+
             openHangar(title, subtitle) {
                 this.state = 'hangar';
                 this.sound.setMusicKind('repose', true);
                 this.recomputeShipStats(true); // Full Aegis shield recharge between rounds
-                this.sky.prepare(this.ladder.seedStr,this.round);
+                this.sky.prepare(this.ladder.seedStr,this.round,this.operation?.system.theme);
                 if(this.terrain)document.getElementById('sector-intel').textContent=this.sky.name+' · '+this.terrain.describe(this.sky);
                 if(!this.war)this.foundryStock();
                 this.foundryFilter=null;
@@ -5231,8 +5267,8 @@
             refreshHangarUI() {
                 if (!this.player) return;
                 const p = this.player;
-                const nextRung = this.ladder.getRung(this.round);
-                const nextMega = getMegaBossForRound(this.round);
+                const nextRung = this.missionRung(this.round);
+                const nextMega = this.operation?this.operation.mega:getMegaBossForRound(this.round);
                 const isGauntlet = [20,40].includes(this.round);
 
                 this.dom.hangarScrap.textContent = this.scrap;
@@ -5255,6 +5291,12 @@
                     this.dom.intelBoss.textContent='3 ORBS • ALL GEAR LV 1';
                     this.dom.intelMutator.textContent='Switch weapons in flight • Tap rewards';
                     this.dom.intelWeak.textContent='AI ↔ PILOT';
+                }
+                if(this.operation){
+                    this.dom.btnLaunchRound.textContent='DEPLOY • '+this.operation.system.name.toUpperCase();
+                    this.dom.intelRound.textContent='SYS '+(this.operation.system.id+1);
+                    this.dom.intelBoss.textContent=nextRung.boss.name+' • '+this.enemyHealth(nextRung.bossHp)+' HP';
+                    this.dom.intelMutator.textContent=ATTACK_PATTERNS[preview.kind]+' • '+IcarusWarRules.missions[this.operation.mission].name;
                 }
                 const allegiance=window.IcarusFactions?.fleet(this,nextRung);
                 const intel=document.getElementById('intel-house');
@@ -5335,6 +5377,7 @@
 
             trainingProgress({level,xp}){
                 const {cap,through}=trainingTier(this.round);
+                if(this.operation&&level>=cap)return {pct:100,label:'MAX • Sortie limit'};
                 if(!this.war&&level>=cap)return {pct:100,label:'MAX • Clear round '+through+' to resume XP'};
                 const floor=rankXP(level),cost=rankXP(level+1)-floor;
                 return {pct:100*(xp-floor)/cost,label:Math.floor(xp-floor)+' / '+cost+' XP'};
@@ -5360,7 +5403,7 @@
                 const {cap,through}=trainingTier(this.round);
                 const next=trainingTier(through+1).cap;
                 const range=next===cap+1?'level '+next:'levels '+(cap+1)+'–'+next;
-                const status=this.war?'FOREVER WAR • COMBAT XP</b><br>Only equipped weapons earn XP. Tap XP capsules to accelerate training.':'WEAPON XP • MAX LV '+cap+'</b><br>Clear round '+through+' to unlock '+range+
+                const status=this.operation?'GALACTIC WAR • MAX LV '+cap+'</b><br>Each sortie starts with fresh weapons and three orbs.':this.war?'FOREVER WAR • COMBAT XP</b><br>Only equipped weapons earn XP. Tap XP capsules to accelerate training.':'WEAPON XP • MAX LV '+cap+'</b><br>Clear round '+through+' to unlock '+range+
                     '. XP pauses at the cap. '+(this.round>20?'Evolve opens one rank every four rounds.':'');
                 help.innerHTML='<b style="color:#ffe199">'+status+'<br>'+
                     (orb?'Orbs train separately. Matching orbs share XP at the rate of one.':
@@ -5905,7 +5948,7 @@
             // ========================================================================
             startRound(roundNum) {
                 this.terrain?.reset();
-                this.sky.prepare(this.ladder.seedStr,roundNum);
+                this.sky.prepare(this.ladder.seedStr,roundNum,this.operation?.system.theme);
                 this.sky.time=this.sky.distance=this.sky.swirl=0;
                 this.clearedWaves=0;
                 this.wavePending=false;
@@ -5930,7 +5973,7 @@
                 this.roundControlMode = this.controlMode;
                 this.resetControlInput();
                 this.waveIndex = 0;
-                this.currentRung = this.ladder.getRung(roundNum);
+                this.currentRung = this.missionRung(roundNum);
                 this.boss = null;
                 this.enemyBullets = [];
                 this.playerBullets = [];
@@ -5940,7 +5983,7 @@
                 this.dom.bossHud.classList.add('hidden');
 
                 this.spawnWave();
-                this.showToast(this.currentRung.evolution ? this.attackFormation.name+' • '+this.evolutionBrief(this.currentRung.evolution) : timed
+                this.showToast(this.operation?this.operation.system.name+' • '+this.attackFormation.name+' • '+this.currentRung.mutator.name:this.currentRung.evolution ? this.attackFormation.name+' • '+this.evolutionBrief(this.currentRung.evolution) : timed
                     ? `Round ${roundNum}: 1:00 • ${this.attackFormation.name} • ${this.currentRung.mutator.name}`
                     : `Round ${roundNum}: ${this.attackFormation.name} • ${this.currentRung.mutator.name}`);
                 this.syncManualControls();
@@ -6481,8 +6524,9 @@
             }
 
             summonShield(b){
-                if(b.shieldWave || b.hp<=0 || b.hp>=b.maxHp*.5 ||
-                    !['Archangel','Seraphim'].includes(this.difficulty.name))return;
+                if(b.shieldWave || b.hp<=0 || b.hp>=b.maxHp*.5)return;
+                if(!this.operation?.system.capital&&!['Archangel','Seraphim'].includes(this.difficulty.name))return;
+                if(this.operation?.system.capital&&this.operation.supply===2)return;
                 const cleared=this.clearedWaves;
                 b.shieldLimit=this.difficulty.name==='Seraphim'
                     ? (cleared>=20?10:cleared>=15?6:cleared>=10?4:cleared>=5?2:1)
@@ -6494,7 +6538,7 @@
             launchShieldWave(b){
                 b.shieldWave++;
                 const waves=this.clearedWaves;
-                const baseCount=Math.min(30,Math.max(5,waves,2*waves-10));
+                const baseCount=this.operation?.system.capital?5:Math.min(30,Math.max(5,waves,2*waves-10));
                 const guards=b.group?b.hardpoints.filter(h=>h.hp>0 && !h.wardActive):[b];
                 const count=guards.some(s=>s.disabledSystems?.comms)?Math.ceil(baseCount*.6):baseCount;
                 if(!guards.length)guards.push(...b.hardpoints.filter(h=>h.hp>0));
@@ -6677,6 +6721,11 @@
                     else this.createBoss(this.currentRung.boss,this.currentRung.bossHp);
                     return;
                 }
+                if(this.operation){
+                    if(this.operation.mega)this.spawnMegaBoss(this.operation.system.bossId);
+                    else this.createBoss(this.currentRung.boss,this.currentRung.bossHp);
+                    return;
+                }
                 if (this.round === 20 && !this.gauntlet) {
                     this.startMegaGauntlet();
                     return;
@@ -6703,7 +6752,7 @@
                 const def = getMegaBoss(megaId);
                 if (!def) return;
                 const gauntletScale = this.war?1+.09*this.war.kills:EVOLVED_MEGA[this.round]?3 : this.round === 20 && def.id !== 'mothership' ? 1.4 : 1;
-                this.createBoss(def, Math.round(def.baseHp * gauntletScale), {
+                this.createBoss(def, this.operation?this.currentRung.bossHp:Math.round(def.baseHp * gauntletScale), {
                     mega: true,
                     gauntletStage,
                     maxPhase: def.maxPhase,
@@ -8303,6 +8352,16 @@
                     return;
                 }
 
+                if(this.operation){
+                    this.state='title';
+                    this.sound.setMusicActive(false);
+                    this.resetControlInput();
+                    this.syncManualControls();
+                    this.dom.screenTitle.classList.remove('hidden');
+                    this.galaxy.victory();
+                    return;
+                }
+
                 // Round 20 hands directly from one death wipe to the next signature.
                 // Hull, shield, buffs, score multiplier and boss-music playback position
                 // are deliberately untouched; only the per-kill rewards are granted.
@@ -8671,9 +8730,9 @@
                 this.syncManualControls();
                 this.squadron?.save();
                 this.logbook?.finish();
-                this.hall.finish(this);
+                if(!this.operation)this.hall.finish(this);
                 this.dom.goScore.textContent = this.score.toLocaleString();
-                this.dom.goRound.textContent = this.war?flightTime(this.war.time):this.round;
+                this.dom.goRound.textContent = this.operation?this.operation.system.name:this.war?flightTime(this.war.time):this.round;
                 this.dom.goWeaponsList.innerHTML = '';
 
                 const p = this.player;
@@ -9585,7 +9644,7 @@
             updateHUD() {
                 if (!this.player) return;
                 const p = this.player;
-                this.dom.hudRound.textContent = this.war?flightTime(this.war.time):this.round;
+                this.dom.hudRound.textContent = this.operation?this.operation.system.id+1:this.war?flightTime(this.war.time):this.round;
                 if(this.state==='playing')this.war?.refresh();
                 const clock = this.dom.hudClock;
                 const showClock = !this.war && this.state === 'playing' && ![20,40].includes(this.round) && !this.boss
@@ -10485,7 +10544,7 @@
                     ctx.fillStyle = '#ffffff';
                     ctx.shadowColor = d.archetype.accent;
                     ctx.shadowBlur = 12;
-                    const headline = continuing ? 'NEXT SIGNATURE' : `ROUND ${d.clearedRound} CLEARED`;
+                    const headline = this.operation ? 'SORTIE COMPLETE' : continuing ? 'NEXT SIGNATURE' : `ROUND ${d.clearedRound} CLEARED`;
                     ctx.font = `900 ${Math.max(19, Math.min(27, this.width * 0.058))}px Orbitron, sans-serif`;
                     ctx.fillText(headline, this.width / 2, y - 10, this.width - 28);
                     ctx.shadowBlur = 0;
@@ -10500,7 +10559,7 @@
                         ctx.fillText('✦  '+d.relic.name+' recovered',this.width/2,y+60,this.width-28);
                         ctx.fillStyle='#fcd34d';ctx.font='bold 8px Orbitron, sans-serif';
                     }
-                    const reward=this.war?'+'+d.scoreGain.toLocaleString()+' SCORE':'+'+d.bossScrap+' SCRAP   //   +'+d.scoreGain.toLocaleString()+' SCORE';
+                    const reward=this.war||this.operation?'+'+d.scoreGain.toLocaleString()+' SCORE':'+'+d.bossScrap+' SCRAP   //   +'+d.scoreGain.toLocaleString()+' SCORE';
                     ctx.fillText((d.claim?.seal?'SEAL CAPTURED  •  ':'')+reward, this.width / 2, y + 39, this.width - 28);
                     ctx.globalAlpha = 1;
                 }
@@ -12222,6 +12281,8 @@
                 game.command=new window.IcarusNemesis([...BOSS_ARCHETYPES,...MEGA_BOSSES],window.IcarusFactions,store);
                 game.command.bind();
             }
+            if(window.IcarusGalaxy&&window.IcarusStarChart&&window.IcarusWarRules&&game.terrain)game.galaxy=new window.IcarusGalaxy(game);
+            else game.modeSelect.querySelector('[value="galaxy"]').disabled=true;
             window.__icarus = game;
             window.__gameProbe = () => ({
                 state: game.state,

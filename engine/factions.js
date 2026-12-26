@@ -19,6 +19,7 @@ for(const h of houses){
 }
 const byId=id=>houses.find(h=>h.ids.includes(id));
 function fleet(g,rung){
+    if(rung.galactic)return byId(rung.boss.id);
     const n=rung.round;
     const mega=g.war?(n%5===0?GAUNTLET_SEQUENCE[(n/5-1)%GAUNTLET_SEQUENCE.length]:null)
         :MEGA_ROUND_IDS[n]||EVOLVED_MEGA[n];

@@ -10,6 +10,18 @@ Choose Mortal, Guardian, Archangel or Seraphim. Higher difficulties add enemy ro
 
 On your first flight, choose who steers and who fires: you, the autopilot or a mix. Flying manually raises the score multiplier. Change it before any round in the hangar's CTRL tab.
 
+## Galactic War
+
+Select **Galactic War** on the title screen and choose a difficulty. Explore a front, pick an orbit, survey the planet and prepare your ship. Drag and pinch or use the zoom buttons, mouse wheel and system picker. Each of the 18 systems pairs a battlefield with a flagship. Win a sortie to advance along the highlighted routes. Capture either relay to open the capital. Capturing both further weakens its hull and removes the rotating shield reinforcements.
+
+Every sortie starts with level-one weapons and three orbs. Vanguard uses normal combat rules. Interceptor increases volley rate by 20% and awards 20% more influence. Siegebreaker adds 30% hull and awards 35% more influence. A standard victory earns 80, 100, 125 or 155 points in ascending difficulty order. Shared fronts require 200 points and capital sieges require 500. Pilots fight individual battles and contribute to one shared objective. Neither ranked ladder accepts Galactic War scores.
+
+The hosted chart polls every 25 seconds while open. Each 28-day season rotates the attacking faction weekly. At midnight UTC that faction can recover up to 20 points on its most advanced contested front. Liberated systems stay safe until the next season. Open **War log** for events, season dates and three device-local medals.
+
+Opening the file locally, or opening the map while the service is unavailable, starts a separate solo campaign. One victory secures a system. Solo progress stays on this browser and can be reset from the war log after all systems fall. No solo results upload later.
+
+The Worker uses a separate instance of the existing Hall binding for /api/galaxy. It validates the route, mission, difficulty, season, elapsed time and one-use credit. Combat results are reported by the client. Run **node test-galaxy.mjs** on Node 24 to verify persistence, credit and season rules with in-memory SQLite.
+
 ## Celestial Forge
 
 Open **Forge** or press **F** in the hangar or during a flight. Combat pauses while the panel is open. Each weapon unlocks two paths at mastery level 3. Select one path to commit immediately, or return to the game and decide later. The gold Forge button shows how many decisions are ready.
