@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "slot": "thruster",
+      "id": "pilgrim_drive",
+      "base": "ion_burn",
+      "name": "Pilgrim Drive",
+      "rarity": "Standard",
+      "cost": 16,
+      "round": 1,
+      "color": "#94c5df",
+      "desc": "Gain 8% speed and 4% fire rate at the cost of 8 hull.",
+      "stats": {
+        "speedMult": 0.08,
+        "fireRateMult": 0.04,
+        "maxHp": -8
+      }
+    },
+    {
+      "slot": "ai",
+      "id": "chorister",
+      "base": "balanced_pred",
+      "name": "Chorister Sight",
+      "rarity": "Standard",
+      "cost": 20,
+      "round": 1,
+      "color": "#b4e6cd",
+      "desc": "Gain 15% scrap and 5% weak-point damage. Reduced pickup pull.",
+      "stats": {
+        "scrapMult": 0.15,
+        "bossWeakBonus": 0.05,
+        "powerupPull": 0.4
+      }
+    },
+    {
+      "slot": "core",
+      "id": "vigil_core",
+      "base": "helios_std",
+      "name": "Vigil Core",
+      "rarity": "Sanctified",
+      "cost": 32,
+      "round": 1,
+      "color": "#93d8ff",
+      "desc": "Adds 14 shield and 4% fire rate. No damage boost.",
+      "stats": {
+        "maxShield": 14,
+        "fireRateMult": 0.04,
+        "dmgMult": 0
+      }
+    },
+    {
+      "slot": "hull",
+      "id": "cathedral_hull",
+      "base": "aegis_bulwark",
+      "name": "Cathedral Hull",
+      "rarity": "Exalted",
+      "cost": 76,
+      "round": 5,
+      "color": "#efc990",
+      "desc": "A flying fortress with 165 hull, 96 shield, 15% less speed and 6% less fire rate.",
+      "stats": {
+        "maxHp": 165,
+        "maxShield": 96,
+        "speedMult": 0.85,
+        "fireRateMult": 0.94
+      }
+    },
+    {
+      "slot": "core",
+      "id": "guidance_core",
+      "base": "singularity_cell",
+      "name": "Celestial Guidance",
+      "rarity": "Exalted",
+      "cost": 80,
+      "round": 6,
+      "color": "#82dfff",
+      "desc": "Guidance matrix grants 30% orbital output, 10% fire rate and 5 shield.",
+      "stats": {
+        "orbMult": 0.3,
+        "fireRateMult": 0.1,
+        "dmgMult": 0,
+        "maxShield": 5
+      }
+    },
+    {
+      "slot": "primary",
+      "id": "reaper",
+      "base": "gatling",
+      "name": "Reaper Cannon",
+      "rarity": "Blessed",
+      "cost": 52,
+      "round": 4,
+      "color": "#fd806b",
+      "desc": "Heavy rotary slugs. Shares Vulcan recoil and the 24-volley belt.",
+      "short": "REAPER",
+      "baseCooldown": 0.25,
+      "baseDamage": 16
+    },
+    {
+      "slot": "core",
+      "id": "abyssal",
+      "base": "nova_furnace",
+      "name": "Abyssal Reactor",
+      "rarity": "Exalted",
+      "cost": 72,
+      "round": 8,
+      "color": "#df83ce",
+      "desc": "Gain 22% damage and 4% fire rate. Sacrifice 15 shield.",
+      "stats": {
+        "dmgMult": 0.22,
+        "fireRateMult": 0.04,
+        "maxShield": -15
+      }
+    },
+    {
+      "slot": "thruster",
+      "id": "redshift",
+      "base": "plasma_vernier",
+      "name": "Redshift Drive",
+      "rarity": "Transcendent",
+      "cost": 140,
+      "round": 21,
+      "color": "#ff637d",
+      "desc": "Gain 25% speed and 12% fire rate at the cost of 20 hull.",
+      "stats": {
+        "speedMult": 0.25,
+        "fireRateMult": 0.12,
+        "maxHp": -20
+      }
+    },
+    {
+      "slot": "primary",
+      "id": "omega_lance",
+      "base": "railgun",
+      "name": "Omega Lance",
+      "rarity": "Relic",
+      "cost": 190,
+      "round": 41,
+      "color": "#ffeecc",
+      "desc": "Ancient accelerator. High impact and an extended charge cycle.",
+      "short": "OMEGA",
+      "baseDamage": 143,
+      "baseCooldown": 2.48,
+      "velocity": 5100
+    }
+  ],
+  "sets": [
+    {
+      "effect": "vesper",
+      "name": "Vesper Choir",
+      "color": "#d8b4fe",
+      "parts": {
+        "primary": "vesper_arc",
+        "secondary": "canticle",
+        "wings": "vesper_plumes"
+      }
+    },
+    {
+      "effect": "bastion",
+      "name": "Bastion",
+      "color": "#ffe39b",
+      "parts": {
+        "hull": "cathedral_hull",
+        "shield": "nimbus",
+        "wings": "broad_gliders"
+      }
+    },
+    {
+      "effect": "archangel",
+      "name": "Archangel",
+      "color": "#91dcff",
+      "parts": {
+        "primary": "swarm",
+        "wings": "sixfold",
+        "core": "guidance_core"
+      }
+    },
+    {
+      "effect": "fallen",
+      "name": "The Fallen",
+      "color": "#ff978d",
+      "parts": {
+        "primary": "reaper",
+        "shield": "kinetic_siphon",
+        "core": "abyssal"
+      }
+    }
+  ]
+}

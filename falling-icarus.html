@@ -945,6 +945,7 @@
                     <button type="button" data-tab="systems" class="hangar-tab py-1.5 rounded-lg font-display text-[10px] font-bold">SYSTEMS</button>
                     <button type="button" data-tab="orbs" class="hangar-tab py-1.5 rounded-lg font-display text-[10px] font-bold">ORBS</button>
                     <button type="button" data-tab="look" class="hangar-tab py-1.5 rounded-lg font-display text-[10px] font-bold">LOOK</button>
+                    <button type="button" data-tab="foundry" hidden class="hangar-tab rounded-lg font-display text-amber-200 font-bold">FOUNDRY</button>
                     <button type="button" data-tab="control" id="hangar-control-tab" class="hangar-tab py-1.5 rounded-lg font-display text-[9px] font-bold text-amber-200">CTRL</button>
                 </div>
 
@@ -1105,6 +1106,7 @@
         </footer>
     </div>
 
+    <script defer src="vendor/catalog.js"></script>
     <script>
         /**
          * ============================================================================
@@ -4322,6 +4324,16 @@
                 this.evolveSave=null;
                 try {
                     const data=JSON.parse(localStorage.getItem('icarus-evolve-v1'));
+                    // A removed pack must not strand a pilot who earned Evolve.
+                    // Normalize only the in-memory copy. Keep the saved IDs for a later reload.
+                    if(data?.version===1 && data.modules && Array.isArray(data.orbs)){
+                        if(!Object.hasOwn(PRIMARY_WEAPONS,data.primary))data.primary='gatling';
+                        if(!Object.hasOwn(SECONDARY_WEAPONS,data.secondary))data.secondary='multi_stream';
+                        data.orbs=data.orbs.map(id=>Object.hasOwn(ORB_WEAPONS,id)?id:'multi_stream');
+                        for(const [slot,options] of Object.entries(SHIP_MODULES)){
+                            if(!options.some(m=>m.id===data.modules[slot]))data.modules[slot]=options[0].id;
+                        }
+                    }
                     if(data?.version===1 && Object.hasOwn(PRIMARY_WEAPONS,data.primary) && Object.hasOwn(SECONDARY_WEAPONS,data.secondary)
                         && Array.isArray(data.orbs) && data.orbs.every(id=>Object.hasOwn(ORB_WEAPONS,id))
                         && Object.keys(SHIP_MODULES).every(k=>SHIP_MODULES[k].some(m=>m.id===data.modules?.[k]) && Array.isArray(data.parts?.[k]))
@@ -4369,9 +4381,9 @@
                 p.secondary.id=data.secondary;
                 p.orbs=data.orbs.slice(0,3).map(weaponId=>({weaponId,cooldown:.15}));
                 p.modules={...data.modules};
-                p.unlockedPrimaries=new Set(data.primaries);
-                p.unlockedSecondaries=new Set(data.secondaries);
-                for(const k of Object.keys(SHIP_MODULES))p.unlockedModules[k]=new Set(data.parts[k]);
+                p.unlockedPrimaries=new Set([...p.unlockedPrimaries,...data.primaries,p.primary.id]);
+                p.unlockedSecondaries=new Set([...p.unlockedSecondaries,...data.secondaries,p.secondary.id]);
+                for(const k of Object.keys(SHIP_MODULES))p.unlockedModules[k]=new Set([...p.unlockedModules[k],...data.parts[k],p.modules[k]]);
                 for(const [key,m] of Object.entries(data.training)){
                     const [mount,id]=key.split(':');
                     if(!Object.hasOwn(MILESTONES,id)||!['ship','orb'].includes(mount)||!Number.isFinite(m?.xp))continue;
@@ -4437,6 +4449,7 @@
             }
 
             syncControlTabs() {
+                this.dom.hangarTabs.style.gridTemplateColumns=FOUNDRY.length?'repeat(7,minmax(0,1fr))':'';
                 document.querySelectorAll('.hangar-tab').forEach(btn => {
                     btn.classList.toggle('hangar-tab-active', btn.dataset.tab === this.hangarTab);
                 });
@@ -4866,6 +4879,7 @@
                 this.fxRng = mulberry32(hashSeed(seedText) ^ 0xC0FFEE11);
 
                 this.score = 0;
+                this.shop=null;this.foundryFilter=null;this.designCategory=null;
                 this.scrap = 60; // Starting Solar Scrap for initial customization
                 this.round = 1;
                 this.waveIndex = 0;
@@ -5024,15 +5038,16 @@
                     orbMult: 1 + core.stats.orbMult,
                     cryoInfuse: core.stats.cryoInfuse,
                     dmgReduction: shield.stats.dmgReduction,
-                    siphonOnKill: this.war && shield.id==='kinetic_siphon' ? WAR_SIPHON.perKill : shield.stats.siphonOnKill,
+                    siphonOnKill: this.war && (shield.base||shield.id)==='kinetic_siphon' ? WAR_SIPHON.perKill : shield.stats.siphonOnKill,
                     extraInvuln: shield.stats.extraInvuln,
                     reflectArc: shield.stats.reflectArc,
                     safetyMargin: ai.stats.safetyMargin,
                     powerupPull: ai.stats.powerupPull,
                     bossWeakBonus: ai.stats.bossWeakBonus,
+                    wingShape:wings.base||wings.id,hullShape:hull.base||hull.id,wardType:shield.base||shield.id,
                     coreColor:core.color, sightColor:ai.color,
-                    coreIndex:SHIP_MODULES.core.indexOf(core), sightIndex:SHIP_MODULES.ai.indexOf(ai),
-                    wardIndex:SHIP_MODULES.shield.indexOf(shield), driveIndex:SHIP_MODULES.thruster.indexOf(thruster),
+                    coreIndex:SHIP_MODULES.core.findIndex(m=>m.id===(core.base||core.id)), sightIndex:SHIP_MODULES.ai.findIndex(m=>m.id===(ai.base||ai.id)),
+                    wardIndex:SHIP_MODULES.shield.findIndex(m=>m.id===(shield.base||shield.id)), driveIndex:SHIP_MODULES.thruster.findIndex(m=>m.id===(thruster.base||thruster.id)),
                     hullColor: hull.color,
                     wingColor: wings.color,
                     thrusterColor: thruster.color,
@@ -5048,6 +5063,8 @@
                 this.sound.setMusicKind('repose', true);
                 this.recomputeShipStats(true); // Full Aegis shield recharge between rounds
                 this.sky.prepare(this.ladder.seedStr,this.round);
+                if(!this.war)this.foundryStock();
+                this.foundryFilter=null;
                 this.dom.hangarTitle.textContent = title;
                 this.player.trainingNews=[];
                 this.dom.hangarSubtitle.textContent = this.difficulty.name+" ×"+this.difficulty.score+" • "+subtitle+" • "+this.sky.name;
@@ -5115,6 +5132,8 @@
 
             syncTraining() {
                 const p=this.player;
+                p.sets=activeSets(p);
+                if(!p.sets.has('fallen'))p.fallenTime=0;
                 for(const [key,entry] of Object.entries(p.training)){
                     const prev=entry.level;
                     entry.level=Math.min(entry.level,this.masteryCap());
@@ -5213,6 +5232,7 @@
                 }
                 const p = this.player;
 
+                if(this.hangarTab==='foundry')return this.renderFoundry(body);
                 if (this.hangarTab === 'control') {
                     this.renderControlModes(body);
                     return;
@@ -5231,7 +5251,7 @@
                         const unlocked = p.unlockedPrimaries.has(w.id);
                         const equipped = p.primary.id === w.id;
                         body.appendChild(this.createItemCard({
-                            name: w.name,
+                            item:w, name: w.name,
                             badge: w.tag,
                             color: w.color,
                             desc: w.desc + this.trainingMeter(w.id),
@@ -5260,7 +5280,7 @@
                         const unlocked = p.unlockedSecondaries.has(w.id);
                         const equipped = p.secondary.id === w.id;
                         body.appendChild(this.createItemCard({
-                            name: w.name,
+                            item:w, name: w.name,
                             badge: w.tag,
                             color: w.color,
                             desc: w.desc + this.trainingMeter(w.id),
@@ -5344,6 +5364,9 @@
                                     <span style="color:${unlocked ? w.color : '#64748b'}">${w.short} L${rank.level}</span>
                                     <span class="text-[9px] text-slate-400">${isSel ? 'ACTIVE' : (unlocked ? w.tag : w.cost + ' SLV')}</span>
                                 `;
+                                if(this.designLock(w)){
+                                    b.disabled=true;b.lastElementChild.textContent=this.designLock(w);
+                                }
                                 b.title=w.name+' • '+Math.floor(rank.xp)+' XP • '+MILESTONES[w.id].join(' / ');
                                 b.addEventListener('click', () => {
                                     if (!unlocked) {
@@ -5365,6 +5388,127 @@
                             body.appendChild(wrap);
                         });
                     }
+                }
+            }
+
+            equipDesign(item){
+                const p=this.player,{slot,id,cost,name}=item;
+                if(this.designLock(item))return;
+                if(slot==='paint')return this.equipLivery('paint',id);
+                const owned=ownedDesigns(p,slot);
+                if(!owned.has(id)){
+                    if(!this.war&&this.round<item.round)return;
+                    if(this.scrap<cost)return this.showToast('Need '+cost+' Solar Scrap for '+name+'.');
+                    this.scrap-=cost;owned.add(id);
+                }
+                if(item.short)p[slot].id=id;
+                else {p.modules[slot]=id;this.recomputeShipStats(true);}
+                this.sound.playPowerup(false);
+                this.refreshHangarUI();
+            }
+
+            foundryPool(){
+                return FOUNDRY.filter(it=>it.round<=this.round&&!ownedDesigns(this.player,it.slot).has(it.id));
+            }
+            foundryStock(){
+                if(this.shop?.round!==this.round){
+                    this.shop=rollStock(this.foundryPool(),this.ladder.seedStr,this.round,0,this.shop?.stock);
+                }
+                return this.shop;
+            }
+            rerollFoundry(){
+                if(this.war||this.state!=='hangar')return;
+                const old=this.foundryStock(),cost=10+old.roll*5;
+                const next=rollStock(this.foundryPool(),this.ladder.seedStr,this.round,old.roll+1,old.stock);
+                if(!next.stock.some(id=>!old.stock.includes(id)))return this.showToast('All remaining designs are on display.');
+                if(this.scrap<cost)return this.showToast('Need '+cost+' Solar Scrap to reroll.');
+                this.shop=next;this.scrap-=cost;this.foundryFilter='Stock';
+                this.sound.playPowerup(false);this.refreshHangarUI();
+            }
+            designLock(item){
+                if(!item?.rarity||this.war||ownedDesigns(this.player,item.slot).has(item.id))return '';
+                if(item.round>this.round)return 'ROUND '+item.round;
+                return this.foundryStock().stock.includes(item.id)?'':'OFF ROTATION';
+            }
+            renderSets(body){
+                const p=this.player;
+                for(const set of FOUNDRY_SETS){
+                    const parts=Object.entries(set.parts);
+                    if(!parts.every(([slot,id])=>designFor(slot,id)))continue;
+                    const panel=document.createElement('div');
+                    panel.className='rounded-xl p-3 text-[11px] bg-slate-950/80';
+                    const count=parts.filter(([slot,id])=>equippedId(p,slot)===id).length;
+                    const complete=count===parts.length;
+                    panel.style.border='1px solid '+set.color+(complete?'':'55');
+                    const title=document.createElement('strong');
+                    title.style.color=set.color;
+                    title.textContent=set.name.toUpperCase()+'  ·  '+(complete?'ACTIVE':count+'/'+parts.length+' EQUIPPED');
+                    const desc=document.createElement('p');
+                    desc.className='my-1 text-slate-300';desc.textContent=set.bonus;
+                    panel.append(title,desc);
+                    for(const [slot,id] of parts){
+                        const it=designFor(slot,id),equipped=equippedId(p,slot)===id;
+                        const btn=document.createElement('button');
+                        const lock=this.designLock(it),owned=ownedDesigns(p,slot).has(id);
+                        btn.type='button';btn.disabled=!!lock||equipped;
+                        btn.style.cssText='width:100%;display:flex;justify-content:space-between;align-items:center;gap:5px;border-top:1px solid #283147;padding:8px 0;text-align:left';
+                        btn.style.color=equipped?'#86efac':lock?'#94a3b8':it.color;
+                        const action=document.createElement('span');
+                        action.style.cssText='font-size:10px;white-space:nowrap';
+                        action.textContent=equipped?'✓ EQUIPPED':lock||(owned?'EQUIP':'BUY · '+it.cost+' SLV');
+                        btn.append(it.name,action);
+                        btn.onclick=()=>this.equipDesign({...it,slot});
+                        panel.appendChild(btn);
+                    }
+                    body.appendChild(panel);
+                }
+            }
+            renderFoundry(body){
+                const p=this.player,shop=this.war?null:this.foundryStock();
+                const pool=this.foundryPool();
+                const canRoll=(!this.foundryFilter||this.foundryFilter==='Stock')&&shop&&pool.some(it=>!shop.stock.includes(it.id));
+                const title=shop?(shop.mega?'✦ MEGA CACHE':'✦ FOUNDRY')+' · R'+this.round:'✦ CELESTIAL FOUNDRY';
+                body.appendChild(this.createSectionHeader(title,canRoll?'REROLL · '+(10+shop.roll*5)+' SLV':null,
+                    ()=>this.rerollFoundry(),canRoll&&this.scrap>=10+shop.roll*5));
+                const selected=this.foundryFilter||(this.war?'Owned':'Stock');
+                const tabs=document.createElement('div');
+                tabs.style.cssText='display:flex;gap:5px;flex-wrap:wrap';
+                const unlocked=it=>ownedDesigns(p,it.slot).has(it.id);
+                const available=it=>shop&&shop.stock.includes(it.id)&&!unlocked(it);
+                for(const name of this.war?['Owned','Sets']:['Stock','Owned','Sets','Catalog']){
+                    const btn=document.createElement('button');
+                    btn.type='button';btn.textContent=name+(name==='Stock'?' '+FOUNDRY.filter(available).length:'');
+                    btn.className='rounded-lg text-[10px] font-bold '+(selected===name?'hangar-tab-active':'hangar-tab');
+                    btn.style.padding='6px 10px';
+                    btn.onclick=()=>{this.foundryFilter=name;this.renderHangarBody();};
+                    tabs.appendChild(btn);
+                }
+                if(selected==='Catalog'||selected==='Owned'){
+                    const picker=document.createElement('select');
+                    picker.setAttribute('aria-label','Filter designs by category');
+                    picker.style.cssText='background:#101a30;color:#d9e8ff;border:1px solid #394765;font-size:10px;border-radius:6px;padding:4px';
+                    for(const key of ['All','Weapons','Parts','Paint'])picker.add(new Option(key,key));
+                    picker.value=this.designCategory||'All';
+                    picker.onchange=()=>{this.designCategory=picker.value;this.renderHangarBody();};
+                    tabs.appendChild(picker);
+                }
+                body.appendChild(tabs);
+                if(selected==='Sets')return this.renderSets(body);
+                const info=document.createElement('p');
+                info.className='text-[11px] text-slate-300 leading-snug';
+                info.textContent=this.war?'All designs unlocked. Equip matching parts to activate set bonuses.':
+                    selected==='Stock'?'New stock after each boss. Purchased gear stays in Owned.':
+                    selected==='Owned'?'Swap purchased designs at no cost.':'Browse all designs and their earliest eligible round.';
+                body.appendChild(info);
+                const group=it=>it.slot==='paint'?'Paint':it.short?'Weapons':'Parts';
+                const list=FOUNDRY.filter(it=>selected==='Stock'?available(it):
+                    (selected!=='Owned'||unlocked(it))&&(!this.designCategory||this.designCategory==='All'||this.designCategory===group(it)));
+                if(!list.length)info.textContent=selected==='Stock'?'No more offers this visit. Check back after the next boss.':'No designs in this selection. Check Stock or change categories.';
+                for(const item of list.sort((a,b)=>a.round-b.round||a.cost-b.cost)){
+                    const {slot,id,name,color,cost}=item;
+                    const card=this.createItemCard({item,name,color,cost,unlocked:unlocked(item),equipped:equippedId(p,slot)===id,
+                        desc:item.desc+(item.short?this.trainingMeter(id):'')});
+                    body.appendChild(card);
                 }
             }
 
@@ -5425,7 +5569,7 @@
                     const unlocked = p.unlockedModules[slotKey].has(mod.id);
                     const equipped = p.modules[slotKey] === mod.id;
                     container.appendChild(this.createItemCard({
-                        name: mod.name,
+                        item:mod, name: mod.name,
                         badge: slotKey.toUpperCase(),
                         color: mod.color,
                         desc: this.war && mod.id==='kinetic_siphon'
@@ -5475,11 +5619,25 @@
                 return row;
             }
 
-            createItemCard({ name, badge, color, desc, unlocked, equipped, cost, onClick }) {
+            createItemCard({ item, name, badge, color, desc, unlocked, equipped, cost, onClick }) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = `${equipped ? 'mod-card-equipped' : 'mod-card'} w-full text-left p-2.5 rounded-xl flex flex-col gap-1 cursor-pointer`;
-                const statusText = equipped ? 'EQUIPPED' : (unlocked ? 'SWAP' : `UNLOCK • ${cost} SLV`);
+                const gated=this.designLock(item);
+                if(gated){btn.disabled=true;btn.style.opacity='.68';btn.style.cursor='default';}
+                if(item?.rarity){
+                    onClick=()=>this.equipDesign(item);
+                    if(item.short)desc+=' <small>'+item.baseDamage+' DMG · '+item.baseCooldown+'s base cycle</small>';
+                    btn.dataset.design=item.id;
+                    const tint=RARITIES[item.rarity];
+                    btn.style.borderLeft='3px solid '+tint;
+                    const family=FOUNDRY_SETS.find(set=>set.parts[item.slot]===item.id);
+                    if(family)desc+='<div style="color:'+family.color+';margin-top:4px">✦ '+family.name+' set'+(this.player.sets?.has(family.id)?' · ACTIVE':'')+'</div>';
+                    const orb=Object.hasOwn(ORB_WEAPONS,item.id)?' · ORB':'';
+                    desc='<div style="color:'+tint+';font-size:10px;letter-spacing:1px;margin-bottom:3px">'+
+                        item.rarity.toUpperCase()+' · '+item.slot.toUpperCase()+orb+'</div>'+desc;
+                }
+                const statusText = gated || (equipped ? 'EQUIPPED' : (unlocked ? 'SWAP' : `UNLOCK • ${cost} SLV`));
                 const statusColor = equipped ? 'text-amber-300 border-amber-400/60 bg-amber-500/15' :
                     (unlocked ? 'text-cyan-300 border-cyan-500/40 bg-cyan-950/60' : 'text-emerald-300 border-emerald-500/40 bg-emerald-950/60');
 
@@ -6836,6 +6994,15 @@
                 const c = p.computed;
                 const mode = this.getControlMode(true);
                 p.orbAngle += dt * 1.95;
+                if(p.fallenTime>0)p.fallenTime=Math.max(0,p.fallenTime-dt);
+                if(p.bastionDelay>0)p.bastionDelay=Math.max(0,p.bastionDelay-dt);
+                // Resolve after the collision pass so intercepting shells cannot invalidate its indices.
+                if(p.bastionPulse){
+                    const {x,y}=p.bastionPulse;p.bastionPulse=null;
+                    this.clearShots((sx,sy,r)=>Math.hypot(x-sx,y-sy)<=128+r);
+                    this.spawnShockwave(x,y,'#ffe39b',128,.45);
+                    this.addFloatingText(x,y-30,'BASTION','#ffe39b');
+                }
                 if (p.invulnTimer > 0) p.invulnTimer -= dt;
                 if(p.disrupted>0)p.disrupted=Math.max(0,p.disrupted-dt);
                 if(p.burn>0){
@@ -7024,19 +7191,20 @@
                 if (!hasTargets) return;
 
                 const fireRateMult = c.fireRateMult * (p.rapidTimer > 0 ? 1.65 : 1.0) * (p.disrupted>0?.58:1);
-                const dmgMult = c.dmgMult * (p.overpowerTimer > 0 ? 1.75 : 1.0);
+                const dmgMult = c.dmgMult * (p.overpowerTimer > 0 ? 1.75 : 1.0)*(p.fallenTime>0?1.15:1);
                 const isOverpowered = p.overpowerTimer > 0;
 
                 // A) Primary Weapon
                 const priCfg = PRIMARY_WEAPONS[p.primary.id];
-                const locked=priCfg.id==='pulse_laser' ? p.primary.hot : priCfg.id==='gatling' && p.vulcan?.reload>0;
+                const pattern=priCfg.base||priCfg.id;
+                const locked=pattern==='pulse_laser' ? p.primary.hot : pattern==='gatling' && p.vulcan?.reload>0;
                 if(!locked)p.primary.cooldown -= dt * fireRateMult;
                 if (!locked && p.primary.cooldown <= 0) {
                     const lvlFactor = weaponPower(p.primary.level,.28);
                     const dmg = priCfg.baseDamage * lvlFactor * dmgMult;
                     p.primary.cooldown = nextVolley(priCfg,p.primary.level,p.primary.cooldown);
                     this.firePrimaryWeapon(p.primary.id, p.primary.level, dmg, isOverpowered, target);
-                    if(priCfg.id==='pulse_laser')this.chargePulse(p.primary,p.primary.level);
+                    if(pattern==='pulse_laser')this.chargePulse(p.primary,p.primary.level);
                     if(target)this.trainWeapon(priCfg,false,fireRateMult);
                 }
 
@@ -7055,7 +7223,7 @@
                 for (let i = 0; i < p.orbs.length; i++) {
                     const orb = p.orbs[i];
                     const orbCfg = ORB_WEAPONS[orb.weaponId];
-                    if(orb.weaponId==='pulse_laser' && orb.hot)continue;
+                    if((orbCfg.base||orb.weaponId)==='pulse_laser' && orb.hot)continue;
                     orb.cooldown -= dt * fireRateMult * c.orbMult;
                     if (orb.cooldown <= 0) {
                         const angle = p.orbAngle + (i * Math.PI * 2) / p.orbs.length;
@@ -7068,7 +7236,7 @@
                         orb.cooldown=nextVolley(orbCfg,level,orb.cooldown,true);
                         if(heavy) this.firePrimaryWeapon(orb.weaponId,level,orbDmg,isOverpowered,orbTarget,{x:ox,y:oy-4});
                         else this.fireSecondaryOrOrbWeapon(orb.weaponId,level,orbDmg,isOverpowered,ox,oy-4,orbTarget,true);
-                        if(orb.weaponId==='pulse_laser')this.chargePulse(orb,level);
+                        if((orbCfg.base||orb.weaponId)==='pulse_laser')this.chargePulse(orb,level);
                         if(orbTarget)this.trainWeapon(orbCfg,true,fireRateMult*c.orbMult);
                     }
                 }
@@ -7089,7 +7257,7 @@
                 return best;
             }
 
-            launchFlock(x,y,target,count,dmg,color,mini,cryo,level=1) {
+            launchFlock(x,y,target,count,dmg,color,mini,cryo,level=1,split=false) {
                 const angle=target?Math.atan2(target.y-y,target.x-x):-Math.PI/2;
                 for(let i=0;i<count;i++){
                     const offset=i-(count-1)/2;
@@ -7098,7 +7266,7 @@
                     this.playerBullets.push({
                         art:'swarm', x:x+offset*3,y, vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,
                         speed,age:0,life:2.6,radius:mini?2.6:3.5,tag:'HOMING',color,dmg,
-                        target,cryo,mini,trail:[],pierce:0
+                        target,cryo,mini,split,trail:[],pierce:0
                     });
                 }
             }
@@ -7201,6 +7369,9 @@
                     if(b.art==='flak'||b.art==='cherub'){ this.igniteField(b); return false; }
                     const fraction=Math.max(0,Math.min(1,along/len));
                     const ix=x+dx*fraction,iy=y+dy*fraction;
+                    if(b.split){
+                        this.launchFlock(ix,iy,this.nearestHostile(ix,iy),2,b.dmg*.12,b.color,true,b.cryo);
+                    }
                     if(b.splashRadius)this.triggerSplash(ix,iy,b.splashRadius,b.dmg*(t.isHardpoint?.45:t===this.boss?.55:.6),b.color);
                     else this.spawnBurst(ix,iy,b.color,4);
                     if(!b.pierce){
@@ -7220,7 +7391,7 @@
             }
 
             fireAutomatic(cfg,level,dmg,boost,x,y,aim,orb){
-                const id=cfg.id,gun=gunStats(id,level);
+                const id=cfg.base||cfg.id,gun=gunStats(id,level);
                 const vulcan=id==='gatling',pulse=id==='pulse_laser';
                 const n=gun.streams || 3+(orb?0:Math.min(2,Math.floor(level/2)))+(level>=3?1:0);
                 const lead=aim(gun.speed,gun.cone);
@@ -7248,6 +7419,7 @@
                 const p = this.player;
                 const sx=mount?mount.x:p.x, sy=mount?mount.y:p.y-19;
                 const cfg = PRIMARY_WEAPONS[id];
+                id=cfg.base||id;
                 const color = overpowered ? '#fde047' : cfg.color;
                 const tag = cfg.tag;
                 const cryoInfuse = p.computed.cryoInfuse;
@@ -7260,7 +7432,7 @@
                 if(id==='swarm'){
                     this.sound.playShot(id);
                     const count=(mount?3:5)+Math.min(5,Math.floor(level/2))+(level>=6?2:0);
-                    this.launchFlock(sx,sy,primaryTarget,count,dmg,color,false,cryoInfuse,level);
+                    this.launchFlock(sx,sy,primaryTarget,count,dmg,color,false,cryoInfuse,level,!mount&&p.sets?.has('archangel'));
                     return;
                 }
                 if(AUTOMATICS[id])return this.fireAutomatic(cfg,level,dmg,overpowered,sx,sy,getLeadAngle,!!mount);
@@ -7268,7 +7440,7 @@
                     const wave=id==='crescent', flak=id==='flak';
                     const speed=wave?625:930;
                     const angle=getLeadAngle(speed,.68);
-                    const count=wave?((mount?2:3)+(level>=4?1:0)+(level>=6?1:0)):1;
+                    const count=wave?((mount?2:3)+(level>=4?1:0)+(level>=6?1:0)+(!mount&&p.sets?.has('vesper')?1:0)):1;
                     if(!wave)this.sound.playShot(id);
                     for(let i=0;i<count;i++)this.playerBullets.push({
                         art:id,x:sx,y:sy,orbOrigin:!!mount,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),
@@ -7332,7 +7504,7 @@
                     }
                 } else if (id === 'railgun') {
                     this.sound.playShot('railgun');
-                    const spd = 3400 + 1800*(level-1)/(level+7);
+                    const spd = (cfg.velocity||3400) + 1800*(level-1)/(level+7);
                     const railAngle = getLeadAngle(spd, 0.55);
                     this.playerBullets.push({
                         art:'railgun', age:0, life:3, speed:spd, boost:overpowered,
@@ -7345,6 +7517,7 @@
 
             fireSecondaryOrOrbWeapon(id, level, dmg, overpowered, ox, oy, target, isOrb) {
                 const cfg = SECONDARY_WEAPONS[id];
+                id=cfg.base||id;
                 const color = overpowered ? '#fde047' : cfg.color;
                 const tag = cfg.tag;
 
@@ -7557,6 +7730,11 @@
 
                     if (this.player.computed.siphonOnKill > 0) {
                         const p=this.player;
+                        if(p.sets?.has('fallen')&&p.shield>=p.maxShield&&(!this.war||this.war.siphonReserve>=1)){
+                            if(!p.fallenTime)this.addFloatingText(p.x,p.y-36,'FALLEN +15%','#ff978d');
+                            p.fallenTime=3;
+                            if(this.war)this.war.siphonReserve-=1;
+                        }
                         const gain=Math.min(p.maxShield-p.shield,p.computed.siphonOnKill,this.war?.siphonReserve??Infinity);
                         p.shield+=gain;
                         if(this.war)this.war.siphonReserve-=gain;
@@ -7917,6 +8095,7 @@
                 const p=this.player;
                 if(p.invulnTimer>0)return;
                 if(b.kind==='railShell'){
+                    if(p.shield>0)this.triggerBastion();
                     p.shield=0;
                     this.spawnShockwave(p.x,p.y,'#89eaff',62,.32);
                     this.addFloatingText(p.x,p.y-32,'SHIELD BREAK','#ff9263');
@@ -7975,11 +8154,18 @@
                 ctx.restore();
             }
 
+            triggerBastion(){
+                const p=this.player;
+                if(!p.sets?.has('bastion')||p.bastionDelay>0)return;
+                p.bastionDelay=12;
+                p.bastionPulse={x:p.x,y:p.y};
+            }
+
             damagePlayer(rawAmount) {
                 const p = this.player;
                 if (p.invulnTimer > 0) return;
 
-                if(this.war && p.modules.shield==='nimbus' && rawAmount>0)this.war.nimbusDelay=WAR_NIMBUS_DELAY;
+                if(this.war && p.computed.wardType==='nimbus' && rawAmount>0)this.war.nimbusDelay=WAR_NIMBUS_DELAY;
                 const shielded=this.shieldOnline();
                 let amount = rawAmount * this.difficulty.damage * (1 - (p.computed.dmgReduction || 0));
                 this.sound.playHit(p.shield >= amount && shielded);
@@ -7992,6 +8178,7 @@
                 if (shielded) {
                     const absorbed = Math.min(p.shield, amount);
                     p.shield -= absorbed;
+                    if(p.shield===0)this.triggerBastion();
                     amount -= absorbed;
                     this.spawnBurst(p.x, p.y, '#22d3ee', 8);
 
@@ -9723,7 +9910,7 @@
                 }
 
                 this.drawPlayer(ctx, this.player);
-                if(this.player.primary.id==='gatling')this.drawVulcan(ctx,this.player);
+                if((PRIMARY_WEAPONS[this.player.primary.id].base||this.player.primary.id)==='gatling')this.drawVulcan(ctx,this.player);
                 this.drawPulseHeat(ctx,this.player);
 
                 for (const pt of this.particles) {
@@ -10258,7 +10445,7 @@
             drawRailSlug(ctx,b){
                 const length=Math.hypot(b.x-b.originX,b.y-b.originY);
                 const fade=b.spent?Math.max(0,1-(b.age-b.spent)/.13):1;
-                const tint=b.boost?'#ffc24a':b.cryo?'#8cf9ff':'#39baff';
+                const tint=b.boost?'#ffc24a':b.cryo?'#8cf9ff':b.color;
                 ctx.save();
                 ctx.translate(b.originX,b.originY);ctx.rotate(Math.atan2(b.vy,b.vx));
                 ctx.globalCompositeOperation='lighter';
@@ -10515,6 +10702,7 @@
                 const item = LIVERY[catalog].find(entry => entry.id === id);
                 if (!item || !this.player) return;
                 if (!this.player.unlockedLivery[slot].has(id)) {
+                    if(this.designLock(item))return;
                     if (this.scrap < item.cost) {
                         this.showToast('Need ' + item.cost + ' Scrap to unlock ' + item.name + '.');
                         return;
@@ -10565,7 +10753,7 @@
                     const unlocked = this.player.unlockedLivery[slot].has(item.id);
                     const equipped = this.player.livery[slot] === item.id;
                     const card = this.createItemCard({
-                        name: item.name,
+                        item, name: item.name,
                         badge: slot.toUpperCase(),
                         color: item.color || item.hull || '#fbbf24',
                         desc: item.desc,
@@ -10856,9 +11044,9 @@
                     }
                     ctx.restore();
                 };
-                if(p.primary.id==='pulse_laser')meter(p.primary,p.x,p.y+39,48);
+                if((PRIMARY_WEAPONS[p.primary.id].base||p.primary.id)==='pulse_laser')meter(p.primary,p.x,p.y+39,48);
                 for(let i=0;i<p.orbs.length;i++){
-                    const o=p.orbs[i];if(o.weaponId!=='pulse_laser')continue;
+                    const o=p.orbs[i];if((ORB_WEAPONS[o.weaponId].base||o.weaponId)!=='pulse_laser')continue;
                     const a=p.orbAngle+i*2*Math.PI/p.orbs.length;
                     meter(o,p.x+36*Math.cos(a),p.y+20*Math.sin(a)+10,16);
                 }
@@ -10917,7 +11105,7 @@
                     solar_sails:[[-18,23],[-9,28],[1,29],[13,23],[20,15]],
                     sixfold:[[-20,23],[-11,28],[-1,31],[9,28],[17,23],[23,16]]
                 };
-                const feathers=featherSets[p.modules.wings];
+                const feathers=featherSets[c.wingShape];
                 for(const side of [-1,1]){
                     ctx.save();
                     ctx.scale(side*(side*bank>0?1-bankAbs*.36:1+bankAbs*.08),1);
@@ -10932,7 +11120,7 @@
                         line(`M7 ${root+2} Q15 ${mid-1} ${span-2} ${y} L10 ${root+4}Z`,enamel,null);
                         line(`M7 ${root+2} Q14 ${mid-1} ${span-1} ${y}`,null,gild,.52);
                     }
-                    const pod=p.modules.wings==='hardpoint_pylons'?14:10;
+                    const pod=c.wingShape==='hardpoint_pylons'?14:10;
                     ctx.save();ctx.translate(pod,0);
                     line('M0 -10L2 -2L1 10L0 14L-2 6L-2 -3Z',ink);
                     line('M0 -7L1 1L0 9L-1 1Z',PRIMARY_WEAPONS[p.primary.id].color,null);
@@ -10965,7 +11153,7 @@
                     phoenix_frame:'M0 -25Q3 -6 10 1L6 15L0 9L-6 15L-10 1Q-3 -6 0 -25Z',
                     basilica:'M0 -27L4 -8L8 -17L10 6L6 14L0 11L-6 14L-10 6L-8 -17L-4 -8Z'
                 };
-                line(hulls[p.modules.hull],flash?pearl:metal(-9,0,9,0,look.hull),gild,1);
+                line(hulls[c.hullShape],flash?pearl:metal(-9,0,9,0,look.hull),gild,1);
                 line('M0 -19L4 -3L0 11L-4 -3Z',ink,look.trim,.67);
                 for(const side of [-1,1]){
                     ctx.save();ctx.scale(side,1);
@@ -11545,9 +11733,135 @@
             }
         }
 
+        // The vendor supplies data only. Behavior and artwork come from known templates.
+        const FOUNDRY=[];
+        const RARITIES={Standard:'#cbd5e1',Sanctified:'#6ee7b7',Blessed:'#7dd3fc',Exalted:'#d8b4fe',Divine:'#fcd34d',Transcendent:'#fb7185',Relic:'#fbcfe8'};
+        const FOUNDRY_SETS=[];
+        const SET_BONUSES={
+            "vesper": "Vesper Arc fires one extra wave per ship volley.",
+            "bastion": "Shield collapse clears destructible shots within 128 px. Recharges in 12s.",
+            "archangel": "Each ship swarm missile releases two tracking fragments on impact at 12% damage each.",
+            "fallen": "A siphon kill at full shields boosts weapon damage by 15% for 3s. Refreshes without stacking."
+        };
+        const designFor=(slot,id)=>slot==='primary'?PRIMARY_WEAPONS[id]:slot==='secondary'?SECONDARY_WEAPONS[id]:
+            SHIP_MODULES[slot].find(part=>part.id===id);
+        const equippedId=(p,slot)=>slot==='primary'||slot==='secondary'?p[slot].id:slot==='paint'?p.livery.paint:p.modules[slot];
+        const ownedDesigns=(p,slot)=>slot==='primary'?p.unlockedPrimaries:slot==='secondary'?p.unlockedSecondaries:
+            slot==='paint'?p.unlockedLivery.paint:p.unlockedModules[slot];
+        function activeSets(p){
+            const active=new Set();
+            for(const set of FOUNDRY_SETS){
+                if(Object.entries(set.parts).every(([slot,id])=>equippedId(p,slot)===id))active.add(set.id);
+            }
+            return active;
+        }
+
+        // Dedicated random stream. Browsing or rerolling cannot change waves, drops or combat.
+        function rollStock(pool,seed,round,roll,previous=[]){
+            const mega=round>1&&!!getMegaBossForRound(round-1),limit=mega?6:4;
+            const rng=mulberry32(hashSeed('foundry|'+seed+'|'+round+'|'+roll));
+            const rank=item=>Object.keys(RARITIES).indexOf(item.rarity);
+            const weight=item=>{
+                const n=rank(item);
+                const odds=[32,25,16,10,6,4,2][n]*(1+Math.min(40,round)*n*.026);
+                return odds*(previous.includes(item.id)?.28:1);
+            };
+            const stock=[];
+            function choose(list){
+                if(!list.length||stock.length>=limit)return;
+                let ticket=rng()*list.reduce((s,it)=>s+weight(it),0);
+                const pick=list.find(it=>(ticket-=weight(it))<=0)||list.at(-1);
+                stock.push(pick.id);
+            }
+            const floor=round===41?6:round===21?5:round===16?4:mega?3:0;
+            if(floor){
+                const rare=pool.filter(it=>rank(it)>=floor);
+                choose(rare.length?rare:pool.filter(it=>rank(it)>=3));
+            }
+            if(previous.length&&!stock.some(id=>!previous.includes(id)))choose(pool.filter(it=>!previous.includes(it.id)));
+            while(stock.length<Math.min(pool.length,limit))choose(pool.filter(it=>!stock.includes(it.id)));
+            return {round,roll,mega,stock};
+        }
+
+        function registerVendor(packs){
+            const taken=new Set([...Object.keys(MILESTONES),...Object.values(SHIP_MODULES).flat().map(m=>m.id),
+                ...Object.values(LIVERY).flat().map(m=>m.id)]);
+            const text=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n&&!/[<>&"\x00-\x1f]/.test(v);
+            const hex=v=>typeof v==='string'&&/^#[\da-f]{6}$/i.test(v);
+            const range=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
+            const requireField=(ok,key)=>{if(!ok)throw Error('Invalid '+key);};
+            for(const pack of Array.isArray(packs)?packs:[]){
+                if(!Array.isArray(pack?.items))continue;
+                for(const spec of pack.items){
+                    try{
+                        const {slot,id,name,color,cost,round=1,rarity='Standard',desc,base}=spec;
+                        requireField(typeof id==='string'&&/^[a-z][a-z0-9_]{1,39}$/.test(id)&&!(id in Object.prototype)&&!taken.has(id),'or duplicate id');
+                        requireField(typeof rarity==='string'&&typeof slot==='string'&&text(name,36)&&text(desc,220)&&hex(color)&&Object.hasOwn(RARITIES,rarity),'metadata');
+                        requireField(Number.isInteger(cost)&&range(cost,0,9999)&&Number.isInteger(round)&&range(round,1,9999)&&(round===1||cost>0),'price or round');
+                        const common={slot,id,name,color,cost,round,rarity,desc};
+                        let item;
+                        if(slot==='primary'||slot==='secondary'){
+                            const catalog=slot==='primary'?PRIMARY_WEAPONS:SECONDARY_WEAPONS;
+                            requireField(typeof base==='string'&&Object.hasOwn(catalog,base)&&!catalog[base].base,'weapon template');
+                            const {short,baseCooldown,baseDamage,velocity}=spec;
+                            requireField(text(short,12)&&range(baseDamage,1,500)&&range(baseCooldown,.06,8),'weapon stats');
+                            requireField(velocity===undefined||(base==='railgun'&&range(velocity,500,6500)),'velocity');
+                            item={...catalog[base],...common,base,short,baseCooldown,baseDamage,velocity};
+                            catalog[id]=item;
+                            MILESTONES[id]=MILESTONES[base];
+                            if(AUTOMATICS[base])AUTOMATICS[id]=AUTOMATICS[base];
+                            if(Object.hasOwn(ORB_WEAPONS,base))ORB_WEAPONS[id]=item;
+                        }else if(slot==='paint'){
+                            requireField(['hull','wing','trim','cockpit','flame'].every(k=>hex(spec[k]))&&
+                                typeof spec.trail==='string'&&/^\d{1,3},\d{1,3},\d{1,3}$/.test(spec.trail)&&spec.trail.split(',').every(n=>+n<=255),'paint palette');
+                            const {hull,wing,trim,cockpit,flame,trail}=spec;
+                            item={...common,hull,wing,trim,cockpit,flame,trail};
+                            LIVERY.paints.push(item);
+                        }else{
+                            requireField(Object.hasOwn(SHIP_MODULES,slot),'module slot');
+                            const template=SHIP_MODULES[slot].find(m=>m.id===base&&!m.base);
+                            requireField(template&&spec.stats&&typeof spec.stats==='object'&&!Array.isArray(spec.stats),'module template or stats');
+                            const stats={...template.stats};
+                            for(const [k,v] of Object.entries(spec.stats)){
+                                const limits={maxHp:[-30,350],maxShield:[-15,160],dmgReduction:[0,.45],shieldRegen:[0,5],
+                                    hpRegen:[0,4],safetyMargin:[0,80],siphonOnKill:[0,6],extraInvuln:[0,.6],
+                                    speedMult:[-.15,1.6],fireRateMult:[-.15,1.6],dmgMult:[-.15,1.6]};
+                                requireField(Object.hasOwn(stats,k)&&(typeof stats[k]==='boolean'?typeof v==='boolean':range(v,...(limits[k]||[0,2]))),k);
+                                stats[k]=v;
+                            }
+                            if(slot==='hull')requireField(stats.maxHp>=60&&Math.min(stats.speedMult,stats.fireRateMult,stats.dmgMult)>=.6,'hull stats');
+                            item={...common,base,stats};
+                            SHIP_MODULES[slot].push(item);
+                        }
+                        taken.add(id);FOUNDRY.push(item);
+                    }catch(err){console.warn('Foundry skipped',pack.name,spec?.id,err.message);}
+                }
+            }
+        }
+
+        // Resolve sets after every item, so packs may reference other packs.
+        function registerSets(packs){
+            for(const pack of Array.isArray(packs)?packs:[]){
+                for(const set of Array.isArray(pack?.sets)?pack.sets:[]){
+                    const {effect:id,name,color,parts}=set||{};
+                    const slots=Object.keys(parts||{});
+                    const valid=typeof id==='string'&&Object.hasOwn(SET_BONUSES,id)&&
+                        !FOUNDRY_SETS.some(s=>s.id===id)&&typeof name==='string'&&/^[a-zA-Z0-9 '-]{1,32}$/.test(name)&&
+                        typeof color==='string'&&/^#[a-fA-F0-9]{6}$/.test(color)&&slots.length>=2&&
+                        slots.every(slot=>(slot==='primary'||slot==='secondary'||Object.hasOwn(SHIP_MODULES,slot))&&
+                            typeof parts[slot]==='string'&&designFor(slot,parts[slot])?.id===parts[slot]);
+                    if(!valid){console.warn('Foundry skipped set',pack.name,id);continue;}
+                    FOUNDRY_SETS.push({id,name,color,parts,bonus:SET_BONUSES[id]});
+                }
+            }
+        }
+
         // Launch cleanly on window.onload
         window.onload = function () {
             try {
+            registerVendor(window.icarusCatalog);
+            registerSets(window.icarusCatalog);
+            document.querySelector('[data-tab="foundry"]').hidden=!FOUNDRY.length;
             const game = new FallingIcarusGame();
             window.__icarus = game;
             window.__gameProbe = () => ({

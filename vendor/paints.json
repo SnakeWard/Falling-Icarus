@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "vesper_gold",
+      "slot": "paint",
+      "name": "Vesper Gilt",
+      "rarity": "Sanctified",
+      "cost": 18,
+      "round": 1,
+      "color": "#e6b5ff",
+      "hull": "#714393",
+      "wing": "#311949",
+      "trim": "#ffc471",
+      "cockpit": "#cffff9",
+      "flame": "#ff93eb",
+      "trail": "217,154,255",
+      "desc": "Amethyst enamel, hammered gold trim and a lavender wake."
+    }
+  ]
+}

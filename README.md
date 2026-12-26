@@ -20,6 +20,42 @@ The flight continues after every boss without a repair stop. A Mega Boss appears
 - Tap or click falling capsules to collect them. Steering and firing manually bring rewards sooner. PTS adds score, XP grants 180 XP to each equipped weapon type and +½× adds 0.5 to the score multiplier for 25 seconds. Each stack expires independently.
 - The Forever War leaderboard ranks scores within each difficulty and shows active survival time. Pause and cinematic time are excluded.
 
+## Celestial Foundry
+
+Open **Foundry** in the hangar to browse add-on designs. Their ordinary equipment slots show the same inventory and purchases. Campaign and Evolve use the existing Solar Scrap economy. A round requirement controls when a design becomes purchasable. Forever War offers every design at launch. Rarity affects selection chances, with higher tiers gaining weight as the run progresses. It does not multiply item damage.
+
+### Stock and sets
+
+Campaign and Evolve draw up to four unowned offers per visit, or six after a Mega Boss. The previous stock is less likely to repeat. Offers use a separate seeded random stream so browsing never changes combat. Rerolls cost 10 Solar Scrap, then 5 more for each subsequent reroll that visit. A reroll must bring in at least one new offer. Buying a design moves it to Owned for the run. The Catalog shows future designs and designs off rotation. The same purchase restrictions apply in the other hangar tabs.
+
+Mega caches include an Exalted or higher design when available. Clearing rounds 15, 20 and 40 raises the guaranteed tier for that visit to Divine, Transcendent and Relic respectively when eligible. Forever War skips the shop rolls and gives the player the full inventory and all set options.
+
+Open Sets to see required equipment and activate a bonus by wearing every piece. Orb slots do not substitute for primary or secondary weapons. Changing the loadout updates bonuses immediately.
+
+- Vesper Choir adds one wave to each ship volley from Vesper Arc.
+- Bastion clears nearby breakable shots on shield collapse, with a 12-second cooldown.
+- Archangel splits each ship swarm missile into two smaller tracking missiles on impact. Each deals 12% of the original damage and cannot split again.
+- The Fallen converts a kill at full shields into 15% extra weapon damage for three seconds. Repeated triggers refresh the timer. In Forever War each trigger spends one Siphon reserve point.
+
+### Adding a pack
+
+1. Copy a file from `vendor/*.json` to a new JSON filename in that directory. Keep `version` at 1 and put the designs in the `items` array.
+2. Give each entry a permanent lowercase ID, unique across all slots and built-in equipment. Use letters, digits and underscores. Changing the ID creates a new item with separate mastery.
+3. From the repository root, run `node build-vendor.mjs` then `node test-vendor.mjs`. Commit the JSON and generated `vendor/catalog.js`. The generated file lets the browser load the catalog directly from disk.
+4. Open the game, choose Forever War and enter the Foundry to try every design. Check Campaign separately for price and unlock round.
+
+The Worker build runs `node build-vendor.mjs --deploy` automatically through wrangler.jsonc. It writes the bundle to `dist/vendor/catalog.js` from source JSON. Keep the existing HTML and audio copy step. If deploying static files without Wrangler, run the same command after copying the HTML and audio.
+
+### Design fields
+
+Every entry needs `id`, `name`, `slot`, `desc`, a six-digit hex `color` and a whole-number `cost`. The optional `round` defaults to 1. Later rounds require a positive price. The optional `rarity` defaults to Standard. Other choices are Sanctified, Blessed, Exalted, Divine, Transcendent and Relic.
+
+- **Weapons** use `primary` or `secondary`. Supply a built-in weapon ID from that slot as `base`, plus `short`, `baseDamage` and `baseCooldown` in seconds. Railgun variants also accept `velocity` in pixels per second. The template supplies firing logic, effects, sound, milestones and orb compatibility. Ship and orb XP remain independent.
+- **Parts** use `hull`, `wings`, `core`, `shield`, `ai` or `thruster`. Set `base` to a built-in part from the same slot. The `stats` object replaces individual fields on that template. Other fields and the visual shape are inherited.
+- **Paint** uses `paint`. Provide hex colors for hull, wing, trim, cockpit and flame, and a comma-separated RGB string for trail. Paint unlocks follow the existing identity save rules.
+
+A pack may include a sets array alongside items. See vendor/reliquary.json for the effect keys, display names, colors and required slot IDs. Sets resolve after all packs load. Each effect may be registered once. New set effects, behaviors and shapes require game code. Catalog entries cannot supply executable handlers. Invalid entries are skipped with a browser console warning. Files are processed in filename order and the first valid ID wins. If the entire bundle is missing, the built-in hangar still works. A missing equipped item in an Evolve save falls back to starter gear for that session.
+
 ## Development
 
 The HTML file contains the game logic, styles, procedural graphics and sound effects. The soundtrack uses relative paths.

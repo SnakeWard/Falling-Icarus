@@ -2,6 +2,7 @@
   "name": "falling-icarus",
   "main": "worker.mjs",
   "compatibility_date": "2025-09-09",
+  "build": { "command": "node build-vendor.mjs --deploy" },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS"

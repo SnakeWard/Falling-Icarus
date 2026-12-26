@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "pilgrim",
+      "slot": "hull",
+      "base": "icarus_mk1",
+      "name": "Pilgrim Chassis",
+      "rarity": "Sanctified",
+      "cost": 30,
+      "round": 1,
+      "color": "#77d6b2",
+      "stats": {
+        "maxHp": 135,
+        "maxShield": 40,
+        "speedMult": 1.06,
+        "fireRateMult": 0.94
+      },
+      "desc": "135 hull and 40 shield. Gains 6% speed at the cost of 6% fire rate."
+    },
+    {
+      "id": "vesper_plumes",
+      "slot": "wings",
+      "base": "solar_feathers",
+      "name": "Vesper Pinions",
+      "rarity": "Blessed",
+      "cost": 42,
+      "round": 3,
+      "color": "#c0a1ff",
+      "stats": {
+        "speedMult": 0.11,
+        "fireRateMult": 0,
+        "maxShield": 12
+      },
+      "desc": "Light vanes grant 11% agility and 12 shield."
+    },
+    {
+      "id": "choir_engine",
+      "slot": "core",
+      "base": "helios_std",
+      "name": "Choir Resonator",
+      "rarity": "Exalted",
+      "cost": 70,
+      "round": 6,
+      "color": "#ef9bc2",
+      "stats": {
+        "dmgMult": 0,
+        "fireRateMult": -0.06,
+        "orbMult": 0.44
+      },
+      "desc": "Boosts orb output by 44% at the cost of 6% fire rate."
+    },
+    {
+      "id": "covenant_ward",
+      "slot": "shield",
+      "base": "aegis_std",
+      "name": "Covenant Ward",
+      "rarity": "Blessed",
+      "cost": 52,
+      "round": 4,
+      "color": "#9dceff",
+      "stats": {
+        "maxShield": 12,
+        "shieldRegen": 1,
+        "dmgReduction": 0.14
+      },
+      "desc": "Light ward with 12 shield, 1 recharge per second and 14% damage reduction."
+    }
+  ]
+}
