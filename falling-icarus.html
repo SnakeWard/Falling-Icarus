@@ -571,14 +571,16 @@
                 linear-gradient(180deg,#0e1023,#080b1c 74%,#141123);
             padding:16px clamp(12px,4vw,24px) 20px;
             box-shadow:inset 0 0 0 4px #080916,inset 0 0 0 5px #85613a77;
-            color:#f6e7cf; container-type:inline-size;
+            color:#f6e7cf; container-type:size;
         }
-        #screen-title .ascension {height:clamp(148px,29dvh,310px);width:100%;max-width:475px;overflow:visible;pointer-events:none}
+        /* The emblem takes whatever height the controls leave, so both buttons stay in view. */
+        #screen-title>* {--title:clamp(46px,16cqw,78px);--controls:385px;--crest:29dvh}
+        #screen-title .ascension {height:clamp(60px,100cqh - var(--controls) - 1.435*var(--title),min(var(--crest),310px));width:100%;max-width:475px;overflow:visible;pointer-events:none}
         #screen-title .flight-emblem {filter:drop-shadow(0 6px 6px #050417aa);animation:ascend 6s ease-in-out infinite}
         #screen-title .rose-glass {animation:rose-light 5s ease-in-out infinite}
         @keyframes ascend {50%{transform:translateY(-5px)}}
         @keyframes rose-light {50%{opacity:.78}}
-        #screen-title h1 {font:normal clamp(46px,16cqw,78px)/.97 Georgia,'Times New Roman',serif;letter-spacing:.095em;padding-left:.095em;
+        #screen-title h1 {font:normal var(--title)/.97 Georgia,'Times New Roman',serif;letter-spacing:.095em;padding-left:.095em;
             background:linear-gradient(#ebbe79,#fffae1 44%,#f6ca7f 79%,#ab6c38);background-clip:text;color:transparent;filter:drop-shadow(0 2px 8px #ffb73c30)}
         #screen-title h1 span {display:block;font:normal .31em/1.5 Georgia,serif;letter-spacing:.58em;padding-left:.45em}
         #screen-title .vow {font:600 9px/1.5 Georgia,serif;letter-spacing:.32em;color:#d4ae7a;margin:7px 0 18px}
@@ -600,10 +602,17 @@
         #screen-title #btn-start:focus-visible {outline:2px solid #fff;outline-offset:2px}
         #screen-title .launch-tip {font-size:10px;line-height:1.5;color:#b6b1ca;max-width:325px;margin-top:10px}
         @media(max-height:760px){
-            #screen-title .ascension {height:clamp(120px,24dvh,175px)}
-            #screen-title h1 {font-size:48px}
+            #screen-title>* {--title:48px;--controls:365px;--crest:24dvh}
             #screen-title .vow {margin:3px 0 10px}
             #screen-title #difficulty .tier {padding:6px 8px}
+        }
+        @container (max-height:500px){
+            #screen-title>* {--title:40px}
+            #screen-title .ascension,#screen-title .vow {display:none}
+            #screen-title h1 {margin-bottom:10px}
+        }
+        @container (max-height:400px){
+            #screen-title #btn-start {position:sticky;bottom:0;z-index:1}
         }
         @media(max-width:359px){#screen-title #difficulty .tier {padding:6px}#screen-title #difficulty b {font-size:14px}}
         @media(prefers-reduced-motion:reduce){#screen-title .flight-emblem,#screen-title .rose-glass {animation:none}}
@@ -622,7 +631,7 @@
         .mode-pick {display:flex;align-items:center;justify-content:space-between;width:100%;max-width:360px;color:#efcf92;font:11px Georgia,serif;letter-spacing:.1em;margin:0 0 10px}
         #run-mode {background:#12152a;border:1px solid #816841;border-radius:4px;padding:6px 9px;color:#ffe8af;font:13px Georgia,serif;cursor:pointer}
         #run-mode:disabled {cursor:default;opacity:.8}
-        @media(max-height:730px){#screen-title .ascension{height:108px}#screen-title .launch-tip{margin-top:5px}}
+        @media(max-height:730px){#screen-title .launch-tip{margin-top:5px}}
 
         #war-kit{position:fixed;left:calc(50% + 302px);top:50%;transform:translateY(-50%);width:202px;z-index:34;color:#dbeafe;font:12px system-ui}
         #war-kit[hidden],.war-run #btn-hangar-repair,.war-run div:has(>#hangar-scrap){display:none!important}
@@ -3019,6 +3028,7 @@
                 Object.assign(this,sector(round,override));
                 const token=++this.job,hash=hashSeed('sky|'+key),rng=mulberry32(hash);
                 this.travel=0;this.energy=0;this.variant=(hash%628)/100;this.ruins=null;this.plasma=null;
+                this.baker=null;this.baked=false;
                 this.time=0;this.distance=0;this.images=[];
                 this.swirl=0;this.orbitTravel=0;this.spin=0;this.twist=0;this.drive=0;
                 const orbit=mulberry32(hash^0x47c95a);
@@ -3153,7 +3163,23 @@
             }
 
             // Cache turbulent plasma threads in local coordinates, with the limb at y=0.
-            prominence(index){
+            // Heavy sprites are painted a few strokes per frame, well before the scene appears.
+            *paintArt(){
+                const [slot,count,paint]=this.theme===9?['plasma',7,'prominence']:
+                    this.theme===10?['ruins',5,'cathedral']:[];
+                if(!slot)return;
+                const art=[];
+                for(let i=0;i<count;i++)art.push(yield* this[paint](i));
+                this[slot]=art;
+            }
+            bake(budget=3){
+                if(this.baked||this.theme===undefined)return;
+                this.baker??=this.paintArt();
+                const end=performance.now()+budget;
+                do{this.baked=this.baker.next().done;}while(!this.baked&&performance.now()<end);
+                if(this.baked)this.baker=null;
+            }
+            *prominence(index){
                 const rng=mulberry32(hashSeed(this.key+'|plasma|'+index));
                 const tile=document.createElement('canvas');
                 tile.width=480;tile.height=320;
@@ -3178,12 +3204,14 @@
                     }
                     b.strokeStyle=j%9?'rgba(245,65,9,.095)':'rgba(255,167,55,.38)';
                     b.lineWidth=.45+rng()*1.65;b.stroke(path);
+                    if(j%8===7)yield;
                 }
                 for(let j=0;j<850;j++){
                     const x=(rng()-.5)*385,y=9+x*x/2200;
                     const h=rng()**4*53+11;
                     b.beginPath();b.moveTo(x,y);b.lineTo(x+Math.sin(x*.042+phase)*h*.37,y-h);
                     b.lineWidth=rng()*2;b.strokeStyle='rgba(255,92,9,.17)';b.stroke();
+                    if(j%100===99)yield;
                 }
                 const fade=b.createLinearGradient(0,-240,0,0);
                 fade.addColorStop(0,'#0000');fade.addColorStop(.32,jet?'#0005':'#000e');fade.addColorStop(1,'#000');
@@ -3234,7 +3262,7 @@
                     const r=s*.77;
                     c.translate(w*.12,h*.49+r*.76);c.rotate(-.37);
                     glow(0,0,r*1.47,'#ff4716');
-                    this.plasma??=Array.from({length:7},(_,i)=>this.prominence(i));
+                    if(!this.plasma)this.bake(Infinity);
                     c.save();c.rotate(t*.018);c.globalCompositeOperation='lighter';
                     const corona=c.createRadialGradient(0,0,r*.98,0,0,r*1.26);
                     corona.addColorStop(0,'#ffae3ec9');corona.addColorStop(.12,'#ff561c67');
@@ -3438,7 +3466,7 @@
                     }
                     star(0,0,r*.055,'#58d8ff');
                 }else if(id===10){
-                    this.ruins??=Array.from({length:5},(_,i)=>this.cathedral(i));
+                    if(!this.ruins)this.bake(Infinity);
                     const drift=this.distance*(this.reduced?.16:.78);
                     this.rocks(c,w,h,s*.85,drift,1,false);
                     for(let i=0;i<12;i++){
@@ -3473,7 +3501,7 @@
                 }
             }
 
-            cathedral(index){
+            *cathedral(index){
                 const tile=document.createElement('canvas');tile.width=384;tile.height=600;
                 const c=tile.getContext('2d'),rng=mulberry32(hashSeed(this.key+'|ruin|'+index));
                 c.translate(192,300);
@@ -3523,6 +3551,7 @@
                         }
                     }
                     bar(x-21,y,4,end-y+18*rng());
+                    yield;
                 }
                 c.save();c.translate(0,51);
                 for(let i=0;i<5;i++){
@@ -3549,6 +3578,7 @@
                 for(let j=0;j<8000;j++){
                     c.fillStyle=rng()<.36?'#b5c4ce36':'#02030977';
                     c.fillRect(rng()*350-175,rng()*540-270,1+rng()*5,1+rng()*7);
+                    if(j%500===499)yield;
                 }
                 return tile;
             }
@@ -11527,6 +11557,8 @@
                             steps++;
                         }
                         this.render();
+                        this.sky.bake();
+                        this.war?.next?.bake();
                         window.__GAME_READY__ = true;
                     } catch (err) {
                         console.error('Falling Icarus loop error:', err);
