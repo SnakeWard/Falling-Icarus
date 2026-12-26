@@ -1209,7 +1209,7 @@
                 tag: 'PIERCE',
                 color: '#38bdf8',
                 cost: 45,
-                desc: 'Hyper-velocity electromagnetic slug built to punch through boss armor.',
+                desc: 'Hypervelocity slug. Gains speed with mastery. Pierces armor, blasts on impact at L3 and chills at L6.',
                 baseCooldown: 1.18,
                 baseDamage: 62
             }
@@ -2321,10 +2321,13 @@
                             s('bandpass',2300,470,.26,.24,.065);
                             break;
                         case 'railgun':
-                            s('sine',390,1860,.088,.095,0,.055);
-                            s('highpass',2800,8000,.09,.16,.055);
-                            s('triangle',640,54,.46,.25,.055,.002,.19);
-                            s('sine',1580,720,.58,.05,.068);
+                            // Magnetic latch, pressure front and heavy barrel resonance.
+                            s('bandpass',1950,620,.066,.32,0,.001,.4);
+                            s('lowpass',3600,190,.37,.64,.002,.001,.43);
+                            s('triangle',236,87,.31,.155,.003,.002,.24);
+                            s('sine',137,46,.68,.34,.005,.004,.25);
+                            s('bandpass',380,105,.69,.46,.032,.012,.62);
+                            s('lowpass',790,115,.52,.22,.088,.008,.6);
                             break;
                         case 'large_beam':
                             for (const ratio of [1,1.024,2]) s('triangle',490*ratio,103*ratio,.54,.083,0,.012);
@@ -7116,6 +7119,7 @@
             advanceRelic(b,dt) {
                 b.age+=dt;
                 if(b.age<0) return true;
+                if(b.spent) return b.age-b.spent<.13;
                 if(b.age>b.life) return false;
                 if(b.art==='shotgun' && !b.launched){
                     b.launched=true;
@@ -7154,7 +7158,7 @@
                 const hits=[];
                 const test=t=>{
                     if(t.dead || b.hit?.has(t)) return;
-                    if((b.dart || b.art==='shotgun') && t.guard){
+                    if((b.dart || b.art==='shotgun' || b.art==='railgun') && t.guard){
                         if(this.crossesGuard(b,t,dt))hits.push({t,along:((t.x-x)*dx+(t.y-y)*dy)/len});
                         return;
                     }
@@ -7185,11 +7189,19 @@
                     const ix=x+dx*fraction,iy=y+dy*fraction;
                     if(b.splashRadius)this.triggerSplash(ix,iy,b.splashRadius,b.dmg*(t.isHardpoint?.45:t===this.boss?.55:.6),b.color);
                     else this.spawnBurst(ix,iy,b.color,4);
-                    if(!b.pierce) return false;
+                    if(!b.pierce){
+                        if(b.art!=='railgun')return false;
+                        b.x=ix;b.y=iy;b.spent=b.age;
+                        return true;
+                    }
                     b.pierce--;
                     (b.hit??=new Set()).add(t);
                 }
                 if(b.art==='flak' && b.age>=b.fuse){this.igniteField(b);return false;}
+                if(b.art==='railgun'){
+                    if(b.x< -36||b.x>this.width+36||b.y< -40)b.spent=b.age;
+                    return true;
+                }
                 return b.x>-36 && b.x<this.width+36 && b.y>-40 && b.y<this.height+40;
             }
 
@@ -7306,12 +7318,13 @@
                     }
                 } else if (id === 'railgun') {
                     this.sound.playShot('railgun');
-                    const spd = 820;
+                    const spd = 3400 + 1800*(level-1)/(level+7);
                     const railAngle = getLeadAngle(spd, 0.55);
                     this.playerBullets.push({
-                        x: p.x, y: p.y - 22,
+                        art:'railgun', age:0, life:3, speed:spd, boost:overpowered,
+                        x:sx, y:sy-3, originX:sx, originY:sy-3,
                         vx: Math.cos(railAngle) * spd, vy: Math.sin(railAngle) * spd,
-                        radius: 6, dmg, tag, color, pierce: 4 + level, isBeam: true, splashRadius:level>=3?28:0, cryo: cryoInfuse||level>=6
+                        radius: 6, dmg, tag, color, pierce: 4 + level, splashRadius:level>=3?28:0, cryo: cryoInfuse||level>=6
                     });
                 }
             }
@@ -10238,7 +10251,49 @@
                 ctx.restore();
             }
 
+            drawRailSlug(ctx,b){
+                const length=Math.hypot(b.x-b.originX,b.y-b.originY);
+                const fade=b.spent?Math.max(0,1-(b.age-b.spent)/.13):1;
+                const tint=b.boost?'#ffc24a':b.cryo?'#8cf9ff':'#39baff';
+                ctx.save();
+                ctx.translate(b.originX,b.originY);ctx.rotate(Math.atan2(b.vy,b.vx));
+                ctx.globalCompositeOperation='lighter';
+                const trail=ctx.createLinearGradient(length-b.speed*.16,0,length,0);
+                trail.addColorStop(0,tint+'00');trail.addColorStop(.72,tint+'88');trail.addColorStop(1,'#f1ffff');
+                ctx.fillStyle=trail;
+                for(const width of [18,7,1.6]){
+                    ctx.globalAlpha=fade*1.5/width;
+                    ctx.fillRect(0,-width/2,length,width);
+                }
+                // Pressure rings expand where the projectile passed, then dissipate.
+                ctx.strokeStyle=tint;ctx.lineWidth=1.3;
+                for(let x=8;x<length;x+=72){
+                    const age=b.age-x/b.speed;
+                    if(age>.105)continue;
+                    const r=4+age*190;
+                    ctx.globalAlpha=fade*.62*(1-age/.105);
+                    ctx.beginPath();ctx.ellipse(x,0,r*.22,r,0,0,2*Math.PI);ctx.stroke();
+                }
+                if(b.age<.085){
+                    ctx.globalAlpha=1-b.age/.085;
+                    const flash=ctx.createRadialGradient(0,0,0,0,0,29);
+                    flash.addColorStop(0,'#ffffff');flash.addColorStop(.3,tint);flash.addColorStop(1,tint+'00');
+                    ctx.fillStyle=flash;ctx.fillRect(-29,-29,58,58);
+                }
+                if(!b.spent){
+                    ctx.translate(length,0);ctx.globalAlpha=.48;ctx.strokeStyle=tint;
+                    ctx.beginPath();ctx.moveTo(-36,-13);ctx.lineTo(6,0);ctx.lineTo(-36,13);ctx.stroke();
+                    ctx.globalAlpha=1;ctx.shadowColor=tint;ctx.shadowBlur=10;
+                    ctx.fillStyle=tint;ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-7,-5);
+                    ctx.lineTo(-30,0);ctx.lineTo(-7,5);ctx.fill();
+                    ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(-9,-2.5);
+                    ctx.lineTo(-21,0);ctx.lineTo(-9,2.5);ctx.fill();
+                }
+                ctx.restore();
+            }
+
             drawRelic(ctx,b) {
+                if(b.art==='railgun')return this.drawRailSlug(ctx,b);
                 if(b.art==='shotgun'){
                     if(b.age>=0)this.drawSunburst(ctx,b);
                     return;
