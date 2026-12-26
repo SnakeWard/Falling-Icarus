@@ -680,6 +680,57 @@
         }
         .war-run #hud-ai-badge{max-width:76px;overflow:hidden;text-overflow:ellipsis}
         @media(max-width:420px){.war-run #hud-ai-badge{display:none}}
+        #nemesis-log{margin:auto;width:min(94vw,500px);max-height:82dvh;overflow:auto;background:#080d1d;color:#cbd5e1;border:1px solid #816543;border-radius:12px;font:13px/1.5 system-ui}
+        #nemesis-log::backdrop{background:#020410de}
+        #nemesis-log header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#111829;border-bottom:1px solid #514635;padding:12px 16px;color:#ffe2a4;letter-spacing:2px}
+        #nemesis-log section{padding:12px 16px 20px}
+        #nemesis-log h3{margin:16px 0 6px;font: bold 18px Georgia}
+        #nemesis-log article{padding:9px 12px;border-left:2px solid #4b546d;background:#111827;margin:5px 0}
+        #nemesis-log small{color:#abb9d0}
+        #nemesis-log button,#nemesis-open{cursor:pointer;color:#ffdf96;border:1px solid #766344;border-radius:5px;background:#201d20;padding:4px 9px;font-size:11px}
+        #nemesis-log article button{display:block;margin-top:6px}
+        #nemesis-open{padding:2px 5px;font-size:10px;line-height:1.4}
+        #reliquary{margin:auto;width:min(96vw,540px);max-height:86dvh;overflow:auto;background:#070e20;color:#d4dced;border:1px solid #94774a;border-radius:14px;font:13px/1.4 system-ui}
+        #reliquary::backdrop{background:#030617e0}
+        #reliquary header{position:sticky;top:0;background:#11182b;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;color:#ffdd95;letter-spacing:.2em;border-bottom:1px solid #514637}
+        #relic-open,#reliquary header button{font-size:10px;padding:2px 6px;color:#86f1e0;background:#0d242c;border:1px solid #306560;border-radius:5px;cursor:pointer}
+        #reliquary header button{padding:5px 12px;font-size:12px}
+        #reliquary section{padding:12px}
+        #reliquary p{margin:0 0 6px;color:#bdcce5;font-size:12px}
+        #reliquary section button{display:grid;width:100%;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;text-align:left;background:#101a30;border:1px solid #29364d;padding:10px 8px;border-radius:8px;margin:6px 0;color:var(--ink);cursor:pointer}
+        #reliquary section button[aria-pressed=true]{border-color:var(--ink);background:#17253a}
+        #reliquary section button:disabled{cursor:default;background:#0c1223}
+        #reliquary small{display:block;color:#c0cde2;font-size:11px}
+        #reliquary b{font-size:10px}
+        #reliquary svg{width:100%}
+        #system-targets:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-top:3px;pointer-events:auto}
+        #system-targets button{border:1px solid #475569;background:#090f1ede;color:var(--part);font-size:clamp(9px,2.4vw,11px);padding:4px 0;min-height:28px;line-height:1.25;border-radius:4px;cursor:pointer;touch-action:manipulation}
+        #system-targets button[aria-pressed=true]{background:var(--part);color:#080d1c;border-color:white}
+        #system-targets button:disabled{color:#9b9398;text-decoration:line-through}
+        #flight-open{background:#0d2437;border:1px solid #398e9d;color:#9ff6ff;border-radius:10px;padding:10px;width:min(100%,320px);font:700 12px system-ui;letter-spacing:.12em;cursor:pointer}
+        #flight-log{margin:auto;width:min(950px,96vw);max-height:90dvh;overflow:auto;background:#070f20;color:#cedcee;border:1px solid #8e7546;border-radius:14px;font:13px/1.45 system-ui}
+        #flight-log::backdrop{background:#020510ec}
+        #flight-log header{position:sticky;top:0;z-index:1;background:#101c31;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #34415b}
+        #flight-log h2,#flight-log h3{font:bold 15px Georgia;color:#ffda8f}
+        #flight-log h2{letter-spacing:.2em}
+        #flight-log h3{margin:16px 0 6px}
+        #flight-log button{border:1px solid #488699;border-radius:6px;color:#a1edff;background:#102c3b;padding:6px 12px;cursor:pointer}
+        #flight-log .flight-body{display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr);gap:16px;padding:0 16px 16px}
+        #flight-log aside{position:sticky;top:64px;align-self:start;padding-top:12px}
+        #flight-log aside[hidden]+section{grid-column:1/-1}
+        #flight-log canvas{width:100%;height:52dvh;object-fit:contain;background:#020617;border-radius:8px}
+        #flight-log input{width:100%;accent-color:#6de7ff;margin:10px 0}
+        #flight-log output{float:right;font:11px/32px monospace}
+        #flight-log .flight-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:10px}
+        #flight-log .flight-grid div{background:#112239;padding:8px;border-radius:6px}
+        #flight-log strong{display:block;color:#90eeff;font-size:17px}
+        #flight-log small{color:#acbed5;font-size:11px}
+        #flight-log table{width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+        #flight-log :is(th,td){padding:5px 3px;text-align:right;border-bottom:1px solid #273953}
+        #flight-log :is(th,td):first-child{text-align:left;width:36%;overflow-wrap:anywhere}
+        #flight-log th{color:#99c9e8;font-size:10px}
+        #flight-log .flight-bar{display:flex;justify-content:space-between;padding:4px 8px;margin:3px 0;background:linear-gradient(90deg,#28435d var(--v),#101c2d var(--v))}
+        @media(max-width:720px){#flight-log .flight-body{display:block;padding:0 10px 12px}#flight-log aside{position:static}#flight-log canvas{height:36dvh}#flight-log table{font-size:11px}}
     </style>
 </head>
 <body>
@@ -795,6 +846,7 @@
                     <span id="boss-defense">Next protocol</span>
                     <span id="boss-attack" class="font-display">CALIBRATING</span>
                 </div>
+                <div id="system-targets" hidden aria-label="Prioritize a ship system"></div>
                 <!-- Intro lore, then phase changes. Closes itself so the fight stays clear. -->
                 <p id="boss-notice" class="hidden" role="status"><b id="boss-notice-title"></b> <span id="boss-notice-text"></span></p>
             </div>
@@ -927,6 +979,8 @@
                         <span id="intel-weak" class="text-emerald-300 font-bold shrink-0 ml-2">WEAK: CRYO/PIERCE</span>
                     </div>
                             <div id="intel-house" style="font-size:10px;line-height:1.35"></div>
+                            <div style="display:flex;gap:4px"><button id="nemesis-open" style="flex:1" type="button" hidden>Command archive</button>
+                            <button id="relic-open" type="button" hidden>Reliquary</button></div>
                 </div>
 
                 <!-- Live Ship Stats & Quick Repair Bar -->
@@ -1068,6 +1122,7 @@
                     </div>
                 </div>
 
+                <button id="flight-open" hidden type="button">BLACK BOX · REPLAY &amp; REPORT</button>
                 <button data-hall data-final type="button">♛ Post score / Global scores</button>
                 <button id="btn-retry" type="button" class="arcade-btn-primary w-full max-w-xs py-3.5 rounded-xl font-display text-sm font-extrabold text-slate-950">
                     REBUILD &amp; FLY AGAIN
@@ -1076,7 +1131,18 @@
             </section>
         </main>
 
-        <dialog id="forge-panel" aria-labelledby="forge-heading">
+        <dialog id="flight-log" aria-labelledby="flight-title">
+        <header><h2 id="flight-title">BLACK BOX</h2><button type="button" data-exit>Close</button></header>
+        <div class="flight-body">
+            <aside><canvas aria-label="Final combat replay"></canvas>
+                <input type="range" min="0" step="0.01" value="0" aria-label="Replay position">
+                <button type="button" data-play>Play</button><output></output>
+            </aside>
+            <section></section>
+        </div>
+    </dialog>
+    <script defer src="engine/blackbox.js"></script>
+    <dialog id="forge-panel" aria-labelledby="forge-heading">
             <header><small>✦ &nbsp; WEAPON MASTERY</small>
                 <button data-close type="button">RETURN</button>
                 <h2 id="forge-heading">Celestial Forge</h2>
@@ -1132,6 +1198,17 @@
         </footer>
     </div>
 
+    <dialog id="reliquary" aria-labelledby="relic-title">
+        <header><h2 id="relic-title">RELIQUARY</h2><button type="button">Close</button></header>
+        <section></section>
+    </dialog>
+    <script defer src="engine/systems.js"></script>
+    <script defer src="engine/relics.js"></script>
+    <dialog id="nemesis-log" aria-labelledby="nemesis-title">
+        <header><h2 id="nemesis-title">COMMAND ARCHIVE</h2><button type="button">Close</button></header>
+        <section></section>
+    </dialog>
+    <script defer src="engine/nemesis.js"></script>
     <script defer src="engine/factions.js"></script>
     <script defer src="engine/events.js"></script>
     <script defer src="engine/forge.js"></script>
@@ -4914,6 +4991,10 @@
                 this.routes=new FormationPlanner(seedText);
                 this.armRoutes=new ArmPlanner(seedText);
                 this.attackFormation=null;
+                this.relics?.reset(mulberry32(hashSeed('relics|'+seedText+'|'+this.relics.owned.length+'|'+this.relics.misses)),mulberry32(hashSeed('relic-effects|'+seedText)));
+                this.relics?.refresh();
+                this.logbook?.reset();
+                this.promotion=null;
                 this.events=window.IcarusEvents ? new window.IcarusEvents(this,mulberry32(hashSeed('events|'+seedText+'|'+this.modeSelect.value+'|'+this.difficulty.rows))) : null;
                 this.runRng = mulberry32(hashSeed(seedText) ^ 0x51F15EED);
                 this.fxRng = mulberry32(hashSeed(seedText) ^ 0xC0FFEE11);
@@ -5148,6 +5229,13 @@
                 intel.textContent=allegiance&&(!isGauntlet||this.war)
                     ? allegiance.name+' • '+allegiance.rule
                     : isGauntlet?'Joint command • Multiple factions':'';
+                if(this.command){
+                    const btn=document.getElementById('nemesis-open');
+                    const id=this.war?nextRung.boss.id:nextMega?.id||nextRung.boss.id;
+                    const r=this.command.roster.find(v=>v.id===id);
+                    btn.hidden=false;
+                    btn.textContent='Command archive'+(r&&(!isGauntlet||this.war)?'  ·  '+this.command.label(r)+(r.tag?'  ·  '+r.tag+' guard':''):'');
+                }
                 intel.style.color=isGauntlet&&!this.war?'#fde68a':allegiance?.color||'';
                 this.dom.statHull.textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
                 this.dom.statShield.textContent = `${p.maxShield}`;
@@ -5939,7 +6027,7 @@
                 const defs=group.ids.map(getMegaBoss);
                 this.createBoss(defs[0],1,{mega:true,gauntletStage:stage,maxPhase:3});
                 const b=this.boss;
-                b.group=group;
+                b.group=group;b.systems=null;b.nemesis=null;
                 b.finalFormation=finale;
                 b.orbitTime=0;
                 b.targetY=Math.min(260,this.height*.46+24);
@@ -5962,8 +6050,8 @@
                         attackTimer:1.25+index*.96,warning:0
                     };
                 });
-                for(const ship of b.hardpoints)this.attachBays(ship);
-                b.targets=b.hardpoints.flatMap(ship=>[...ship.hardpoints,ship]);
+                for(const ship of b.hardpoints){this.attachBays(ship);this.systems?.attach(ship)}
+                b.targets=b.hardpoints.flatMap(ship=>[...(ship.systems||[]),...ship.hardpoints,ship]);
                 b.maxHp=b.hp=b.hardpoints.reduce((total,s)=>total+s.hp,0);
                 this.dom.bossName.textContent=(stage+1)+'/3 • '+group.name.toUpperCase();
                 this.bossNotice('',finale?'Destroy both orbiting guardians to breach the ward.':'Destroy both ships. Watch the crossing escorts.','',7);
@@ -5979,7 +6067,9 @@
                 if(b!==this.boss || ship.wardActive || ship.dead || b.entering || this.bossDeath)return;
                 const def=ship.archetype;
                 const mult=def.weak.includes(tag)?1.4+this.player.computed.bossWeakBonus:def.resist.includes(tag)?.68:1;
-                ship.hp=Math.max(0,ship.hp-raw*mult*(this.difficulty.bossDamageTaken ?? 1));
+                const priorHealth=ship.hp;
+                ship.hp=Math.max(0,ship.hp-raw*mult*(this.difficulty.bossDamageTaken ?? 1)*(ship.disabledSystems?.shield ? 1.15 : 1));
+                this.logbook?.deal(priorHealth,ship.hp);
                 ship.hitFlash=.075;
                 ship.corePulse=1;
                 if(cryo)ship.chillTimer=1.2;
@@ -5988,7 +6078,7 @@
                 this.summonShield(b);
                 if(ship.hp>0)return;
                 this.armRoutes.finish(ship);
-                for(const h of ship.hardpoints)h.dead=true;
+                for(const h of [...ship.hardpoints,...(ship.systems||[])])h.dead=true;
                 ship.dead=true;
                 this.spawnBurst(ship.x,ship.y,def.accent,38);
                 this.spawnShockwave(ship.x,ship.y,def.color,85,.48);
@@ -6003,7 +6093,7 @@
                 }
                 this.score+=this.awardScore(1250*this.round);
                 if(b.finalFormation && survivors.length===1){
-                    survivors[0].wardActive=false;
+                    survivors[0].wardActive=false;this.systems?.place(survivors[0],0);
                     survivors[0].attackTimer=.85;
                     this.enemyBullets=[];
                     this.bossNotice('MOTHERSHIP EXPOSED','Guardians fallen • Ward collapsed • Strike the core','#ffd985',5);
@@ -6042,6 +6132,7 @@
                     ship.corePulse=Math.max(0,ship.corePulse-dt*2);
                     ship.chillTimer=Math.max(0,ship.chillTimer-dt);
                     ship.phaseTimer+=dt;
+                    this.systems?.place(ship,dt);
                     this.updateBays(ship,dt,b.entering);
                     if(b.entering)continue;
                     if(ship.warning>0){
@@ -6079,7 +6170,7 @@
                 const emit=(angle,scale,type,destructible=false)=>{
                     this.spawnEnemyBullet({x:ship.x,y:ship.y,vx:Math.cos(angle)*speed*scale,
                         vy:Math.sin(angle)*speed*scale,kind:type,alien:true,breakable:destructible,
-                        radius:destructible?7:4.5,color:ship.genes.accent,dmg:(15+this.round*1.45)*.86});
+                        radius:destructible?7:4.5,color:ship.genes.accent,dmg:(15+this.round*1.45)*.86*(ship.disabledSystems?.reactor ? .7 : 1)});
                 };
                 if(kind==='bells'||kind==='eclipse'){
                     const count=(kind==='bells'?10:14)+ship.phase*2;
@@ -6131,7 +6222,8 @@
                     rig.direction*=-1;
                     rig.turnIn=(tier===3?2.7:4.1)+1.9*(.5+.5*Math.sin(++rig.turns*7.83+this.round));
                 }
-                rig.motion+=dt*rig.speed*rig.direction*(b.chillTimer>0?.65:1);
+                const damagedDrive=b.group?b.hardpoints.some(s=>!s.dead&&s.disabledSystems?.engine):b.disabledSystems?.engine;
+                rig.motion+=dt*rig.speed*rig.direction*(b.chillTimer>0?.65:1)*(damagedDrive ? .62 : 1);
             }
 
             rebuildArms(b,dt){
@@ -6144,7 +6236,7 @@
                     const next={...h,dead:false,hp:h.maxHp,x:b.x,y:b.y,vx:0,vy:0,hitFlash:0,
                         arm:rig.chain.socket,reelSpeed:0,orbitSpeed:0,bendAngle:0,recoil:0,charge:0,burst:null,vent:0,rank,mark:null,launch:false};
                     b.hardpoints[h.index]=next;
-                    if(b.capital){
+                    if(b.capital||b.systems){
                         const targets=this.boss.targets;
                         targets[targets.indexOf(h)]=next;
                     }
@@ -6207,7 +6299,7 @@
                     h.charge=h.windup=launch?.68:Math.max(delay,b.archetype.id==='maw'?1.08:.68);
                     h.mark={x:this.player.x,y:this.player.y};
                 };
-                if(active && (rig.timer-=dt*this.difficulty.fire)<=0){
+                if(active && (rig.timer-=dt*this.difficulty.fire*(b.disabledSystems?.comms ? .65 : 1))<=0){
                     const ready=live.filter(h=>!h.charge&&!h.burst&&!h.vent);
                     if(ready.length){
                         const h=ready[rig.cursor++%ready.length];
@@ -6345,7 +6437,7 @@
                     e.dead=true;
                     this.spawnShockwave(e.x,e.y,e.color,48,.32);
                     this.spawnBurst(e.x,e.y,e.color,16);
-                    this.damagePlayer(23+this.round);
+                    this.damagePlayer(23+this.round,'Dark Diver');
                 }else if(e.age>6 || e.y>this.height+24 || e.x< -24 || e.x>this.width+24){
                     e.dead=true;
                 }else if((e.fireIn-=dt*pace)<=0 && distance>95){
@@ -6369,8 +6461,9 @@
             launchShieldWave(b){
                 b.shieldWave++;
                 const waves=this.clearedWaves;
-                const count=Math.min(30,Math.max(5,waves,2*waves-10));
+                const baseCount=Math.min(30,Math.max(5,waves,2*waves-10));
                 const guards=b.group?b.hardpoints.filter(h=>h.hp>0 && !h.wardActive):[b];
+                const count=guards.some(s=>s.disabledSystems?.comms)?Math.ceil(baseCount*.6):baseCount;
                 if(!guards.length)guards.push(...b.hardpoints.filter(h=>h.hp>0));
                 for(let i=0;i<count;i++){
                     const slot=i%guards.length,anchor=guards[slot];
@@ -6477,7 +6570,7 @@
                 e.y=Math.max(16,Math.min(this.height-40,y));
                 e.vx=(e.x-px)/dt;e.vy=(e.y-py)/dt;
                 if(Math.hypot(e.x-this.player.x,e.y-this.player.y)<this.player.radius+e.radius){
-                    this.damagePlayer(26);e.dead=true;
+                    this.damagePlayer(26,'Escort collision');e.dead=true;
                 }
             }
 
@@ -6660,8 +6753,10 @@
                         index
                     }))
                 };
+                this.boss.nemesis=this.command?.encounter(archetype.id);
                 this.attachBays(this.boss);
-                this.boss.targets=this.boss.hardpoints;
+                this.systems?.attach(this.boss);
+                this.boss.targets=this.boss.systems?[...this.boss.systems,...this.boss.hardpoints]:this.boss.hardpoints;
                 for (const hp of this.boss.hardpoints) hp.parent = this.boss;
 
                 const inGauntlet = this.gauntlet && Number.isInteger(this.boss.gauntletStage);
@@ -6672,7 +6767,9 @@
                 this.dom.bossPhaseBadge.style.setProperty('--phase', '#fde68a');
                 this.dom.bossWeak.textContent = archetype.weak.join(' / ');
                 this.dom.bossResist.textContent = archetype.resist.join(' / ');
-                this.bossNotice('', archetype.lon, '', 6);
+                const rival=this.boss.nemesis?.r;
+                if(rival)this.bossNotice(this.command.label(rival),rival.wins?this.command.intel(rival):archetype.lon,rival.house.color,6);
+                else this.bossNotice('', archetype.lon, '', 6);
                 this.dom.bossAttack.textContent = 'THREAT ANALYSIS';
                 this.dom.bossHud.classList.remove('hidden');
                 this.updateBossHUD();
@@ -6690,6 +6787,7 @@
             updateBossHUD() {
                 if (!this.boss) return;
                 const b = this.boss;
+                this.systems?.hud(b);
                 const pct = Math.max(0, (b.hp / b.maxHp) * 100);
                 this.dom.bossHpBar.style.width = `${pct}%`;
                 this.dom.bossHpText.textContent = `${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp}`;
@@ -6892,6 +6990,10 @@
                 if(intercept) return intercept;
                 const diver=this.enemies.find(e=>e.diver && !e.dead && e.y<fromY && Math.hypot(fromX-e.x,fromY-e.y)<220);
                 if(diver)return diver;
+                if(this.boss&&!this.boss.entering){
+                    const system=this.systems?.focus(this.boss,fromX,fromY);
+                    if(system)return system;
+                }
                 const escortInterlock = this.boss && this.boss.archetype.id === 'mothership' && this.boss.phase === 3 && this.enemies.some(e => !e.dead && !e.guard && !e.diver);
                 if (this.boss && !this.boss.entering && !escortInterlock) {
                     const armor = this.boss.targets.filter(h => !h.dead && !h.wardActive);
@@ -7069,7 +7171,7 @@
                     if(p.burnTick<=0){
                         p.burnTick=.84;
                         this.spawnBurst(p.x,p.y,'#f875ff',5);
-                        this.damagePlayer(4);
+                        this.damagePlayer(4,'Plasma burn');
                         if(this.state!=='playing')return;
                     }
                 }
@@ -7087,6 +7189,7 @@
                         rechargeTime-=slowed*.5;
                     }
                 }
+                if(p.maxShield>0&&this.shieldOnline())this.relics?.overflow(p.shield+rechargeTime*c.shieldRegen-p.maxShield);
                 if (p.shield < p.maxShield) {
                     p.shield = Math.min(p.maxShield, p.shield + rechargeTime * c.shieldRegen);
                 }
@@ -7253,7 +7356,7 @@
                 if (!hasTargets) return;
 
                 const fireRateMult = c.fireRateMult * (p.rapidTimer > 0 ? 1.65 : 1.0) * (p.disrupted>0?.58:1);
-                const dmgMult = c.dmgMult * (p.overpowerTimer > 0 ? 1.75 : 1.0)*(p.fallenTime>0?1.15:1);
+                const dmgMult = c.dmgMult * (p.overpowerTimer > 0 ? 1.75 : 1.0)*(p.fallenTime>0?1.15:1)*(1+(this.relics?.charge||0));
                 const isOverpowered = p.overpowerTimer > 0;
 
                 // A) Primary Weapon
@@ -7265,7 +7368,9 @@
                     const lvlFactor = weaponPower(p.primary.level,.28);
                     const dmg = priCfg.baseDamage * lvlFactor * dmgMult;
                     p.primary.cooldown = nextVolley(priCfg,p.primary.level,p.primary.cooldown);
+                    this.logbook?.volley('Primary',priCfg);
                     this.firePrimaryWeapon(p.primary.id, p.primary.level, dmg, isOverpowered, target);
+                    if(this.logbook)this.logbook.source=null;
                     if(pattern==='pulse_laser')this.chargePulse(p.primary,p.primary.level);
                     if(target)this.trainWeapon(priCfg,false,fireRateMult);
                 }
@@ -7277,7 +7382,9 @@
                     const lvlFactor = weaponPower(p.secondary.level,.25);
                     const dmg = secCfg.baseDamage * lvlFactor * dmgMult;
                     p.secondary.cooldown = nextVolley(secCfg,p.secondary.level,p.secondary.cooldown);
+                    this.logbook?.volley('Secondary',secCfg);
                     this.fireSecondaryOrOrbWeapon(p.secondary.id, p.secondary.level, dmg, isOverpowered, p.x, p.y - 16, target, false);
+                    if(this.logbook)this.logbook.source=null;
                     if(target)this.trainWeapon(secCfg,false,fireRateMult);
                 }
 
@@ -7296,8 +7403,10 @@
                         const heavy=!!PRIMARY_WEAPONS[orb.weaponId];
                         const orbDmg=orbCfg.baseDamage*(heavy?.48:.85)*weaponPower(level,.14)*dmgMult*c.orbMult;
                         orb.cooldown=nextVolley(orbCfg,level,orb.cooldown,true);
+                        this.logbook?.volley('Orb',orbCfg);
                         if(heavy) this.firePrimaryWeapon(orb.weaponId,level,orbDmg,isOverpowered,orbTarget,{x:ox,y:oy-4});
                         else this.fireSecondaryOrOrbWeapon(orb.weaponId,level,orbDmg,isOverpowered,ox,oy-4,orbTarget,true);
+                        if(this.logbook)this.logbook.source=null;
                         if((orbCfg.base||orb.weaponId)==='pulse_laser')this.chargePulse(orb,level);
                         if(orbTarget)this.trainWeapon(orbCfg,true,fireRateMult*c.orbMult);
                     }
@@ -7325,7 +7434,7 @@
                     const offset=i-(count-1)/2;
                     const a=angle+offset*(mini?.38:.21);
                     const speed=mini?490:path==='heavy'?570:level>=3?825:695;
-                    this.playerBullets.push({
+                    this.playerBullets.push({flight:this.logbook?.source,
                         art:'swarm', x:x+offset*3,y, vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,
                         speed,age:0,life:2.6,radius:mini?2.6:path==='heavy'?5:3.5,tag:'HOMING',color,
                         path,brood:path==='brood'&&i%2===0,splashRadius:path==='heavy'?23:0,dmg:path==='heavy'?dmg*1.4:dmg,
@@ -7342,7 +7451,7 @@
                 this.spawnBurst(b.x,b.y,b.color,flak?16:10);
                 this.spawnShockwave(b.x,b.y,b.color,radius,.24);
                 this.sound.playShot('airburst');
-                this.playerBullets.push({...b,art:'embers',radius,life,age:0,tick:0,vx:0,vy:0});
+                this.playerBullets.push({flight:this.logbook?.source,...b,art:'embers',radius,life,age:0,tick:0,vx:0,vy:0});
             }
 
             updateField(b,dt) {
@@ -7430,7 +7539,7 @@
                 for(const shot of this.enemyBullets) if(shot.breakable) test(shot);
                 for(const e of this.enemies) test(e);
                 if(this.boss && !this.boss.entering){
-                    for(const hp of this.boss.targets) test(hp);
+                    for(const hp of this.boss.targets)if(!hp.part||!hp.wardActive)test(hp);
                     if(!this.boss.group)test(this.boss);
                 }
                 hits.sort((a,b)=>a.along-b.along);
@@ -7482,7 +7591,7 @@
                     const lane=i-(n-1)/2;
                     const off=gun.streams?lane*(orb?6:9):0;
                     const a=center+(gun.streams?0:lane*(path==='choke'?.24:path==='fan'?.62:.48)/(n-1));
-                    this.playerBullets.push({
+                    this.playerBullets.push({flight:this.logbook?.source,
                         art:id,dart:true,age:0,life:3,level,mini:orb,boost,path:path==='fork'&&i?null:path,
                         x:x-off*Math.sin(a),y:y+off*Math.cos(a)+(vulcan?3:0),
                         vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,
@@ -7525,7 +7634,7 @@
                     const angle=getLeadAngle(speed,.68);
                     const count=wave?((mount?2:3)+(level>=4?1:0)+(level>=6?1:0)+(!mount&&p.sets?.has('vesper')?1:0)):1;
                     if(!wave)this.sound.playShot(id);
-                    for(let i=0;i<count;i++)this.playerBullets.push({
+                    for(let i=0;i<count;i++)this.playerBullets.push({flight:this.logbook?.source,
                         art:id,path,x:sx,y:sy,orbOrigin:!!mount,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),
                         age:-i*.082,life:2.4,radius:wave?3:flak?4:3,tag,color,dmg,level,cryo:cryoInfuse||(flak&&level>=3),
                         span:wave?15+Math.min(15,level)*2+(level>=3?6:0):0,pierce:wave?(path==='wide'?5:3):0,
@@ -7558,7 +7667,7 @@
                         const count=front-row;
                         for(let i=0;i<count;i++){
                             const angle=center+(i-(count-1)/2)*cone/(front-1);
-                            this.playerBullets.push({
+                            this.playerBullets.push({flight:this.logbook?.source,
                                 art:'shotgun',path,center,row,level,boost:overpowered,age:-row*.067,life:3,
                                 x:sx,y:sy,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),
                                 radius:4.2,dmg:pelletDamage,tag,color,pierce:level>=6?1:0,cryo:cryoInfuse
@@ -7570,7 +7679,7 @@
                     const count = (path==='salvo'?4:2) + Math.min(4, level);
                     for (let i = 0; i < count; i++) {
                         const side = (i % 2 === 0 ? -1 : 1);
-                        this.missileQueue.push({
+                        this.missileQueue.push({flight:this.logbook?.source,
                             delay: i * 0.095,
                             source: 'player',
                             offsetX: side * (10 + (i % 3) * 2),
@@ -7593,7 +7702,7 @@
                     this.sound.playShot('railgun');
                     const spd = (cfg.velocity||3400) + 1800*(level-1)/(level+7);
                     const railAngle = getLeadAngle(spd, 0.55);
-                    this.playerBullets.push({
+                    this.playerBullets.push({flight:this.logbook?.source,
                         art:'railgun', path, age:0, life:3, speed:spd, boost:overpowered,
                         x:sx, y:sy-3, originX:sx, originY:sy-3,
                         vx: Math.cos(railAngle) * spd, vy: Math.sin(railAngle) * spd,
@@ -7619,7 +7728,7 @@
                     this.sound.playShot(id);
                     const speed=(level>=6?184:132)*(path==='volatile'?1.7:1);
                     const angle=getLeadAngle(speed);
-                    this.playerBullets.push({
+                    this.playerBullets.push({flight:this.logbook?.source,
                         art:id,path,x:ox,y:oy,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),speed,
                         target:target?.breakable?this.nearestHostile(ox,oy):target,
                         age:0,life:6,radius:isOrb?5:7,tag,color,dmg:path==='volatile'?dmg*1.35:dmg,level,mini:isOrb,
@@ -7634,7 +7743,7 @@
                     const orbIdx = isOrb ? Math.max(0, Math.round(ox)) : -1;
                     for (let i = 0; i < count; i++) {
                         const side = (i % 2 === 0 ? -1 : 1) * (isOrb ? 0.45 : 1);
-                        this.missileQueue.push({
+                        this.missileQueue.push({flight:this.logbook?.source,
                             delay: i * 0.11,
                             source: isOrb ? 'fixed' : 'player',
                             fixedX: ox,
@@ -7685,7 +7794,7 @@
 
                         if (m.soundWeapon) this.sound.playShot(m.soundWeapon);
 
-                        this.playerBullets.push({
+                        this.playerBullets.push({flight:m.flight,
                             x: spawnX,
                             y: spawnY,
                             vx: m.vx,
@@ -7767,7 +7876,7 @@
                     if(shot.breakable) targets.push({ref:shot, intercept:true});
                 }
                 if(this.boss && !this.boss.entering){
-                    for(const bay of this.boss.targets)if(!bay.dead&&!bay.capital)targets.push({ref:bay,bay:true});
+                    for(const bay of this.boss.targets)if(!bay.dead&&!bay.capital&&!bay.wardActive)targets.push({ref:bay,bay:true});
                 }
                 if(this.boss?.group && !this.boss.entering){
                     for(const ship of this.boss.hardpoints) if(!ship.dead && !ship.wardActive)targets.push({ref:ship,capital:true});
@@ -7813,10 +7922,13 @@
             // ========================================================================
             damageEnemy(e, dmg, cryo = false) {
                 if (e.dead) return;
+                const priorHealth=e.hp;
                 e.hp -= window.IcarusFactions?.incoming(this,e,dmg) ?? dmg;
+                this.logbook?.deal(priorHealth,e.hp,e);
                 if (cryo) e.chillTimer = 2.6;
                 if (e.hp <= 0) {
                     e.dead = true;
+                    this.relics?.kill(e);
                     const basePoints = (e.type === "heavy" ? 65 : 35) * this.round;
                     const gained = this.awardScore(basePoints);
                     this.score += gained;
@@ -7848,13 +7960,16 @@
             }
 
             damageHardpoint(hp, rawDmg, tag, hitX, hitY, cryo = false) {
+                if(hp?.part){this.systems.hit(hp,rawDmg);return;}
                 if(hp?.capital){this.damageCapital(hp,rawDmg,tag,cryo);return;}
                 const b = hp?.carrier || this.boss;
                 if (!b || !hp || hp.dead || hp.parent!==this.boss || this.boss.entering || b.transitionTimer > 0 || this.bossDeath) return;
                 let mult = 1;
                 if (b.archetype.weak.includes(tag)) mult = 1.35 + (this.player.computed.bossWeakBonus || 0) * 0.6;
                 else if (b.archetype.resist.includes(tag)) mult = 0.7;
+                const priorHealth=hp.hp;
                 hp.hp -= rawDmg * mult * (this.difficulty.bossDamageTaken ?? 1);
+                this.logbook?.deal(priorHealth,hp.hp);
                 hp.hitFlash = 0.1;
                 if (cryo) b.chillTimer = Math.max(b.chillTimer, 0.8);
                 if (this.fxRng() < 0.16) this.addFloatingText(hitX, hitY - 10, 'ARMOR HIT', '#bae6fd');
@@ -7913,8 +8028,10 @@
                     mult *= armorLeft > 0 ? (armorLeft === 2 ? 0.68 : 0.84) : 1.15;
                 }
 
-                const dealt = rawDmg * mult * (this.difficulty.bossDamageTaken ?? 1);
+                const dealt = rawDmg * mult * (b.disabledSystems?.shield ? 1.15 : 1) * (this.difficulty.bossDamageTaken ?? 1) * (this.command?.hit(b,tag,rawDmg) ?? 1);
+                const priorHealth=b.hp;
                 b.hp -= dealt;
+                this.logbook?.deal(priorHealth,b.hp);
                 this.summonShield(b);
                 b.hitFlash = 0.08;
                 b.corePulse = Math.min(1, b.corePulse + 0.28);
@@ -7987,6 +8104,9 @@
                 const finalBlastAt = inGauntlet && !gauntletFinal ? 2.05 : (isMothership ? 3.55 : (b.mega ? 3.15 : 2.72));
                 const duration = inGauntlet && !gauntletFinal ? 4.15 : (isMothership ? 6.80 : (b.mega ? 6.10 : 5.35));
                 const rewardScale = isMothership ? 1.5 : 1;
+                const relic=this.relics?.drop(b.mega);
+                if(relic)this.relics.refresh();
+                const claim=this.command?.finish(b,true);
                 const bossScrap = Math.round((b.mega ? 120 + this.round * 30 : 55 + this.round * 20) * rewardScale * this.player.computed.scrapMult);
                 const bossBaseScore = (isMothership ? 3200 : (b.mega ? 1800 : 650)) * this.round;
                 const burstCount = b.mega ? 8 : 5;
@@ -8005,7 +8125,7 @@
                     gauntletStage,
                     gauntletFinal,
                     nextArchetype: inGauntlet && !gauntletFinal ? getMegaBoss(this.gauntlet.sequence[gauntletStage + 1]) : null,
-                    bossScrap,
+                    relic,claim,bossScrap:bossScrap+(this.war?0:claim?.bounty||0),
                     scoreGain: this.awardScore(bossBaseScore),
                     burstIndex: 0,
                     burstTimes: Array.from({ length: burstCount }, (_, i) => 0.36 + i * (finalBlastAt - 0.78) / Math.max(1, burstCount - 1)),
@@ -8113,6 +8233,8 @@
             finishBossDeath() {
                 const d = this.bossDeath;
                 if (!d) return;
+                if(this.logbook)this.logbook.bosses++;
+                this.relics?.clearBattle();
                 if(!this.war)this.scrap += d.bossScrap;
                 this.score += d.scoreGain;
                 this.waveIndex = 0;
@@ -8140,6 +8262,7 @@
                 if(this.war){
                     this.war.kills++;
                     this.war.fly();
+                    if(d.relic)this.showToast(d.relic.name+' • Equip next run');
                     return;
                 }
 
@@ -8191,13 +8314,14 @@
             turretImpact(b){
                 const p=this.player;
                 if(p.invulnTimer>0)return;
+                if(b.kind==='railShell')this.logbook?.receive('Rail shell',p.shield,0);
                 if(b.kind==='railShell'){
                     if(p.shield>0)this.triggerBastion();
                     p.shield=0;
                     this.spawnShockwave(p.x,p.y,'#89eaff',62,.32);
                     this.addFloatingText(p.x,p.y-32,'SHIELD BREAK','#ff9263');
                 }
-                this.damagePlayer(b.dmg);
+                this.damagePlayer(b.dmg,b.kind||'Projectile');
                 if(b.kind==='ionBolt'){
                     p.disrupted=5;
                     this.showToast('ION DISRUPTION • 5s');
@@ -8258,13 +8382,16 @@
                 p.bastionPulse={x:p.x,y:p.y};
             }
 
-            damagePlayer(rawAmount) {
+            damagePlayer(rawAmount,source='Hostile fire') {
                 const p = this.player;
                 if (p.invulnTimer > 0) return;
 
                 if(this.war && p.computed.wardType==='nimbus' && rawAmount>0)this.war.nimbusDelay=WAR_NIMBUS_DELAY;
                 const shielded=this.shieldOnline();
                 let amount = rawAmount * this.difficulty.damage * (1 - (p.computed.dmgReduction || 0));
+                const blocked=shielded?Math.min(p.shield,amount):0;
+                this.logbook?.receive(source,blocked,Math.max(0,Math.min(p.hp,amount-blocked)));
+                this.relics?.hit(amount);
                 this.sound.playHit(p.shield >= amount && shielded);
                 p.invulnTimer = 0.55 + (p.computed.extraInvuln || 0);
                 this.shake = Math.max(this.shake, shielded ? 5 : 8);
@@ -8290,6 +8417,7 @@
                 }
 
                 this.updateHUD();
+                if(p.hp<=0&&this.relics?.revive(p)){this.updateHUD();return;}
                 if (p.hp <= 0) {
                     this.beginPlayerDeath();
                 }
@@ -8298,6 +8426,7 @@
             beginPlayerDeath(){
                 this.events?.cancel();
                 if(this.state!=='playing')return;
+                if(this.boss?.hp>0&&!this.bossDeath&&!this.boss.entering)this.promotion=this.command?.finish(this.boss,false);
                 const p=this.player;
                 p.hp=0;
                 this.state='cinematic';
@@ -8503,6 +8632,7 @@
             triggerGameOver() {
                 this.state = 'gameover';
                 this.syncManualControls();
+                this.logbook?.finish();
                 this.hall.finish(this);
                 this.dom.goScore.textContent = this.score.toLocaleString();
                 this.dom.goRound.textContent = this.war?flightTime(this.war.time):this.round;
@@ -8523,6 +8653,7 @@
                 };
 
                 const paint = LIVERY.paints.find(item => item.id === p.livery.paint) || LIVERY.paints[0];
+                if(this.promotion)addChip(this.promotion,'#ffba85');
                 if(this.war)addChip('FOREVER WAR · '+this.war.kills+' BOSSES · '+this.war.taps+' TAPS · '+Math.floor(this.war.pilotSeconds)+'s ACTIVE','#ffdc8c');
                 addChip(this.difficulty.name+" • "+this.difficulty.label+" ×"+this.difficulty.score,this.difficulty.color);
                 addChip(`${p.callsign || 'ICARUS'} · ${paint.name}`, paint.color || paint.hull || '#fbbf24');
@@ -8691,6 +8822,7 @@
             interceptShot(b) {
                 const i=this.enemyBullets.indexOf(b);
                 if(i<0 || !b.breakable) return;
+                if(this.logbook){this.logbook.connect();this.logbook.intercepts++}
                 this.enemyBullets.splice(i,1);
                 this.spawnBurst(b.x,b.y,b.color,7);
                 this.spawnShockwave(b.x,b.y,'#e0f2fe',19,.16);
@@ -8778,7 +8910,7 @@
                     }
 
                     if (Math.hypot(e.x - this.player.x, e.y - this.player.y) < e.radius + this.player.radius) {
-                        this.damagePlayer(18);
+                        this.damagePlayer(18,'Ship collision');
                         e.dead = true;
                     } else if (e.y > this.height + 24) {
                         e.dead = true;
@@ -8826,7 +8958,7 @@
                     b.y = b.targetY + Math.sin(motion * 1.42) * (b.phase >= 3 ? (b.mega ? 14 : 18) : 12);
                     const wardPeriod = b.archetype.id === 'mothership' && b.phase === 5 ? 3.0 : 3.8;
                     const wardDuration = b.archetype.id === 'mothership' && b.phase === 5 ? 1.05 : 1.25;
-                    b.wardActive = b.mega && b.wardPhases.includes(b.phase) && (b.phaseTimer % wardPeriod) < wardDuration;
+                    b.wardActive = b.mega && !b.disabledSystems?.shield && b.wardPhases.includes(b.phase) && (b.phaseTimer % wardPeriod) < wardDuration;
                     if (b.archetype.id === 'mothership' && b.phase === 3 && b.transitionTimer <= 0) {
                         b.droneTimer -= dt;
                         if (b.droneTimer <= 0) {
@@ -8858,6 +8990,7 @@
 
                 b.vx = (b.x - prevX) / Math.max(dt, 0.001);
                 b.vy = (b.y - prevY) / Math.max(dt, 0.001);
+                this.systems?.place(b,dt);
                 this.updateBays(b,dt,b.entering);
                 this.bossHudTimer -= dt;
                 if (this.bossHudTimer <= 0) {
@@ -9008,7 +9141,7 @@
                 const mega = b.mega;
                 const phaseSpeed = 1 + Math.min(0.32, (phase - 1) * 0.075);
                 const spd = (142 + this.round * 7) * phaseSpeed * (mega ? 0.94 : 1);
-                const dmg = (14 + this.round * 2) * (mega ? 0.92 : 1);
+                const dmg = (14 + this.round * 2) * (mega ? 0.92 : 1)*(b.disabledSystems?.reactor ? .7 : 1);
                 const col = attack.standard || (attack.step % 2 ? b.archetype.color : b.archetype.accent);
                 const aim = Math.atan2(this.player.y - b.y, this.player.x - b.x);
                 const fire = (x, y, angle, speed = spd, radius = 5.2, kind = 'orb') => {
@@ -9105,7 +9238,7 @@
 
                 const recovery = { fan: 1.42, spiral: 1.15, salvo: 1.65, twin: 1.25, ring: 1.70, wall: 2.20, lanes: 2.25, blast: 2.10, cross: 1.45, rain: 1.70, drones: 2.40 };
                 const phaseRecovery = 1 - Math.min(0.24, (phase - 1) * 0.055);
-                b.attackTimer = (recovery[attack.kind] || 1.5) * phaseRecovery * (mega ? 1.08 : 1);
+                b.attackTimer = (recovery[attack.kind] || 1.5) * phaseRecovery * (mega ? 1.08 : 1) * (this.command?.recovery(b) ?? 1);
                 b.attackName = `${attack.name} • RECOVERY`;
                 this.shake = Math.max(this.shake, attack.kind === 'salvo' || attack.kind === 'ring' || attack.kind === 'drones' ? 4 : 2);
             }
@@ -9127,7 +9260,7 @@
                         h.active=h.age%.88>.59;
                         if(h.age>=3.52){this.hazards.splice(i,1);continue;}
                         if(h.active && this.lightDistance(h,this.player.x,this.player.y)<this.player.radius*.58+4)
-                            this.damagePlayer(h.dmg);
+                            this.damagePlayer(h.dmg,h.god?'God ray':h.type||'Hazard');
                         continue;
                     }
                     if(h.god && h.timer>.55){
@@ -9149,7 +9282,7 @@
                                 this.shake = Math.max(this.shake, 8);
                                 this.sound.playExplosion(2 * h.x / this.width - 1, 1.5);
                                 if (Math.hypot(this.player.x - h.x, this.player.y - h.y) < h.radius + this.player.radius * 0.45) {
-                                    this.damagePlayer(h.dmg);
+                                    this.damagePlayer(h.dmg,h.god?'God ray':h.type||'Hazard');
                                 }
                             }
                         }
@@ -9157,7 +9290,7 @@
                         h.activeTimer -= dt;
                         if ((!h.god||this.player.y>=this.height*(1-Math.min(1,(.64-h.activeTimer)*9))) &&
                             Math.abs(this.player.x - h.x) < h.width * 0.5 + this.player.radius * 0.48) {
-                            this.damagePlayer(h.dmg);
+                            this.damagePlayer(h.dmg,h.god?'God ray':h.type||'Hazard');
                         }
                         if (h.activeTimer <= 0) this.hazards.splice(i, 1);
                     } else {
@@ -9174,6 +9307,7 @@
                     const b = this.playerBullets[i];
                     // A boss defeat clears the live list mid-iteration; ignore stale indices.
                     if (!b) continue;
+                    if(this.logbook)this.logbook.source=b.flight;
 
                     if(b.art){
                         if(!this.advanceRelic(b,dt) && this.playerBullets[i]===b) this.playerBullets.splice(i,1);
@@ -9231,7 +9365,7 @@
 
                     if (this.boss && !this.boss.entering) {
                         for (const hp of this.boss.targets) {
-                            if (hp.dead || (b.hitTargets && b.hitTargets.includes(hp))) continue;
+                            if (hp.dead || hp.part&&hp.wardActive || (b.hitTargets && b.hitTargets.includes(hp))) continue;
                             if (Math.hypot(b.x - hp.x, b.y - hp.y) < b.radius + hp.radius) {
                                 this.damageHardpoint(hp, b.dmg, b.tag, b.x, b.y, b.tag === 'CRYO' || b.cryo);
                                 this.spawnBurst(b.x, b.y, b.color, 5);
@@ -9272,15 +9406,17 @@
                     if (consumed) this.playerBullets.splice(i, 1);
                 }
 
+                if(this.logbook)this.logbook.source=null;
+                const shotDt=dt*(this.relics?.slow ? .55 : 1);
                 for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
                     const b = this.enemyBullets[i];
-                    if(b.alien && !this.advanceAlienShot(b,dt)){
+                    if(b.alien && !this.advanceAlienShot(b,shotDt)){
                         this.enemyBullets.splice(i,1);
                         continue;
                     }
-                    b.age += dt;
-                    b.x += b.vx * dt;
-                    b.y += b.vy * dt;
+                    b.age += shotDt;
+                    b.x += b.vx * shotDt;
+                    b.y += b.vy * shotDt;
 
                     if (b.x < -30 || b.x > this.width + 30 || b.y < -30 || b.y > this.height + 30) {
                         this.enemyBullets.splice(i, 1);
@@ -9289,11 +9425,12 @@
 
                     // Sweep the segment so a fast rail shell cannot skip the fighter.
                     const dx=b.x-this.player.x,dy=b.y-this.player.y;
-                    const back=Math.max(0,Math.min(dt,(dx*b.vx+dy*b.vy)/(b.vx*b.vx+b.vy*b.vy||1)));
-                    if(Math.hypot(dx-back*b.vx,dy-back*b.vy)<b.radius+this.player.radius-3){
+                    const back=Math.max(0,Math.min(shotDt,(dx*b.vx+dy*b.vy)/(b.vx*b.vx+b.vy*b.vy||1)));
+                    const clearance=Math.hypot(dx-back*b.vx,dy-back*b.vy)-b.radius-this.player.radius+3;
+                    if(clearance<0){
                         this.turretImpact(b);
                         this.enemyBullets.splice(i, 1);
-                    }
+                    }else{this.logbook?.near(b,clearance);this.relics?.graze(b,clearance)}
                 }
 
                 for (let i = this.powerups.length - 1; i >= 0; i--) {
@@ -9603,6 +9740,9 @@
 
                 if (this.state !== 'playing' || !this.player) return;
 
+                if(this.logbook)this.logbook.time+=rawDt;
+                this.relics?.tick(dt);
+                if(this.state!=='playing')return;
                 this.war?.tick(dt);
                 this.events?.update(dt);
                 if(this.state!=='playing')return;
@@ -9650,7 +9790,8 @@
                     });
                 }
 
-                this.updateEnemies(dt);
+                const hostileDt=dt*(this.relics?.slow ? .55 : 1);
+                this.updateEnemies(hostileDt);
                 if(this.playerDeath)return;
                 // Only this boss's shield units count. Patrols and diving escorts are independent.
                 const defender=this.boss;
@@ -9659,7 +9800,7 @@
                     !this.enemies.some(e=>!e.dead && e.guard?.boss===defender)){
                     this.launchShieldWave(defender);
                 }
-                this.updateBoss(dt);
+                this.updateBoss(hostileDt);
                 this.updateProjectilesAndEffects(dt);
 
                 if(this.playerDeath)return;
@@ -9787,6 +9928,7 @@
 
                 // Wingtip slipstream contrails
                 this.events?.draw(ctx);
+                this.relics?.draw(ctx);
                 if (this.wingTrails.length > 1) {
                     ctx.save();
                     ctx.lineWidth = 1.4;
@@ -10306,7 +10448,14 @@
                     ctx.fillText(continuing && d.nextArchetype ? (d.clearedRound===40?ASCENDANCY[d.gauntletStage+1].name.toUpperCase():d.nextArchetype.name) : d.archetype.name, this.width / 2, y + 17, this.width - 28);
                     ctx.fillStyle = '#fcd34d';
                     ctx.font = 'bold 8px Orbitron, sans-serif';
-                    ctx.fillText(`+${d.bossScrap} SCRAP   //   +${d.scoreGain.toLocaleString()} SCORE`, this.width / 2, y + 39, this.width - 28);
+                    if(d.relic){
+                        ctx.fillStyle=d.relic.color;
+                        ctx.font='bold 13px Georgia';
+                        ctx.fillText('✦  '+d.relic.name+' recovered',this.width/2,y+60,this.width-28);
+                        ctx.fillStyle='#fcd34d';ctx.font='bold 8px Orbitron, sans-serif';
+                    }
+                    const reward=this.war?'+'+d.scoreGain.toLocaleString()+' SCORE':'+'+d.bossScrap+' SCRAP   //   +'+d.scoreGain.toLocaleString()+' SCORE';
+                    ctx.fillText((d.claim?.seal?'SEAL CAPTURED  •  ':'')+reward, this.width / 2, y + 39, this.width - 28);
                     ctx.globalAlpha = 1;
                 }
 
@@ -11183,6 +11332,7 @@
                 const bobY = Math.sin(this.elapsed * 5.2) * 2.2;
                 ctx.translate(p.x, p.y + bobY);
 
+                this.command?.trophy(ctx);
                 // Banking roll tilt (subtle yaw lean into the turn)
                 ctx.rotate(bank * 0.24);
 
@@ -11807,6 +11957,7 @@
                 ctx.fill(new Path2D('M0 -6L2 0L0 6L-2 0Z'));
                 ctx.restore();
 
+                this.command?.draw(ctx,b);
                 if (phase >= 3 || this.bossDeath) {
                     ctx.strokeStyle = 'rgba(255,255,255,0.68)';
                     ctx.lineWidth = 1.1;
@@ -11821,6 +11972,7 @@
                 }
                 ctx.restore();
 
+                this.systems?.draw(ctx,b);
                 for(const h of b.hardpoints)if(!h.dead)this.drawBay(ctx,b,h);
             }
 
@@ -11843,6 +11995,7 @@
                             steps++;
                         }
                         this.render();
+                        this.logbook?.capture();
                         this.sky.bake();
                         this.war?.next?.bake();
                         window.__GAME_READY__ = true;
@@ -11988,6 +12141,31 @@
             document.querySelector('[data-tab="foundry"]').hidden=!FOUNDRY.length;
             const game = new FallingIcarusGame();
             if(window.IcarusForge)game.forge=new window.IcarusForge(game,{...PRIMARY_WEAPONS,...SECONDARY_WEAPONS});
+            if(window.IcarusBlackBox){
+                let storage;
+                if(!navigator.webdriver&&!['test','aiTest','playtest'].some(k=>new URLSearchParams(location.search).has(k))){
+                    try{storage=window.localStorage}catch{}
+                }
+                game.logbook=new window.IcarusBlackBox(game,storage);
+            }
+            if(window.IcarusSystems)game.systems=new window.IcarusSystems(game);
+            if(window.IcarusRelics){
+                let storage;
+                if(!navigator.webdriver&&!['test','aiTest','playtest'].some(k=>new URLSearchParams(location.search).has(k))){
+                    try{storage=window.localStorage}catch{}
+                }
+                game.relics=new window.IcarusRelics(game,storage);
+                game.relics.bind();
+            }
+            if(window.IcarusNemesis&&window.IcarusFactions){
+                let store;
+                const params=new URLSearchParams(location.search);
+                if(!navigator.webdriver&&!['test','aiTest','playtest'].some(k=>params.has(k))){
+                    try{store=window.localStorage}catch{}
+                }
+                game.command=new window.IcarusNemesis([...BOSS_ARCHETYPES,...MEGA_BOSSES],window.IcarusFactions,store);
+                game.command.bind();
+            }
             window.__icarus = game;
             window.__gameProbe = () => ({
                 state: game.state,

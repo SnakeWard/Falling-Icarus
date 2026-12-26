@@ -123,3 +123,48 @@ The incoming boss determines the fleet in Campaign and Forever War. Faction cres
 | Veil Choir | Daedalus, Chimera, Cathedral | Ranks trade firing speed every two seconds | Violet Helix, alternating fast and slow projectiles |
 
 The third attack in each five-attack cycle uses the faction signature unless an Evolve mutation is due. Run `node test-factions.mjs` to verify assignments and combat rules.
+
+### Nemesis commanders
+
+Open **Command archive** in the hangar to view all nine commanders, their current and best streaks, faction leaders and captured seals. The same flagship carries the same commander across Campaign, Evolve and Forever War. History is local to the browser and site. Automated and test sessions use temporary records. The combined level 40 battles are excluded.
+
+A loss during active flagship combat gives its commander one victory, including losses to supporting units. Each of the first three wins adds 4% resistance to the most-used damage type and cuts normal attack recovery by 3%. Damage history decays by half on each subsequent defeat of the player. Warnings keep their original duration. Each faction's longest active streak holds command, with roster order breaking ties.
+
+Defeating a returning commander awards a permanent cosmetic seal and appoints an untrained successor. Campaign salvage pays 15 scrap per rank gained plus 10 for the faction leader. Forever War awards the seal only. No score bonus applies. The first seal is worn automatically. Equip or remove wing ornaments in the archive.
+
+Run `node test-nemesis.mjs` to check persistence, promotions, counters, rewards and leadership.
+
+### Reliquary
+
+Choose up to three relics in the hangar. Collection and loadout are shared by Campaign, Evolve and Forever War in this browser. Automated and test sessions use temporary data. A first boss victory guarantees one relic. Each subsequent victory rolls 20% (45% for mega bosses), with a guaranteed drop after three misses. No duplicates. Forever War discoveries can be equipped before the next run.
+
+- **Heart of a Dying Star** – 12.5% chance of a 78-pixel nova on a kill.
+- **Choir of Ash** – 10% chance of an eight-second drone on a kill, up to two.
+- **Broken Halo** – Each point of excess shield regeneration adds 1% weapon damage up to 15%. A hit resets it.
+- **Wings of the Fallen** – A near miss slows hostile movement and projectiles by 45% for 1.2 seconds. Eight-second cooldown.
+- **Eye of Providence** – Projects the current course of approaching projectiles for up to 0.48 seconds.
+- **Crown of Thorns** – Returns 35% of incoming damage after reduction, capped at 80 per hit, as a single arc to the nearest target.
+- **Lazarus Core** – Restores 30% hull and 2.5 seconds of protection once per run. Refitting does not reset it.
+
+Relic attacks cannot trigger another nova or drone. Run `node test-relics.mjs` to verify unlock and equipment rules.
+
+### Capital ship targeting
+
+On Mega Boss encounters, tap a system in the boss panel or press 1–4 to prioritize it. Select it again to return to automatic targeting. Nearby divers and incoming destructible threats retain emergency priority. The controls affect aim, not projectile collision.
+
+1. **Engines** slow ship movement and arm rotation by 38%. A damaged drive slows a linked formation while that carrier survives.
+2. **Shield** disables cycling wards and increases hull damage taken by 15%.
+3. **Reactor** reduces damage of new main weapon attacks by 30%.
+4. **Comms** slows hangar scheduling by 35% and reduces new protective waves by up to 40%.
+
+Systems stay offline through phase changes. Existing chain hangars keep their rebuild rules. In level 40 formations, priority selects the nearest exposed system of that type. The mothership's systems remain locked until both guardians fall. System damage does not subtract from hull health or award separate points.
+
+Run `node test-systems.mjs` for targeting and guardian tests.
+
+### Black Box
+
+After the death cinematic, open **Black Box · Replay & Report** on the game-over screen. Play, pause or scrub the last ten seconds of active combat. The silent replay samples the battlefield canvas at about 10 fps, keeping up to 100 reduced-resolution frames in memory. It excludes menus, death cinematics and DOM overlays. Starting another run clears the footage.
+
+Weapon rows track each mount type and weapon across loadout changes. A volley counts once if it deals damage or intercepts a shot, regardless of pellet count, chain hits or splash. Damage includes destructible systems and excludes overkill. Faction kills count enemy units, with boss encounters reported separately. Incoming damage records shield and hull actually lost. A near miss counts once when a projectile passes within ten pixels of the hit boundary outside invulnerability.
+
+Best score, enemy kills and near misses are local to each mode and difficulty. Automated sessions do not save records. Run `node test-blackbox.mjs` to exercise the recorder and attribution rules.

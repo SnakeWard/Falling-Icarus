@@ -146,7 +146,7 @@ window.IcarusEvents=class Battlefield {
                 const [x,y]=this.point(a);
                 const touches=u=>!a.hit.has(u)&&Math.hypot(x-u.x,rock?y-u.y:0)<(u.radius||12)+(rock?14:10);
                 for(const e of g.enemies)if(alive(e)&&touches(e)){a.hit.add(e);this.wound(e)}
-                if(touches(p)){a.hit.add(p);g.damagePlayer(rock?8:10);if(g.state!=='playing')return}
+                if(touches(p)){a.hit.add(p);g.damagePlayer(rock?8:10,rock?'Meteor':'Ancient battery');if(g.state!=='playing')return}
             }
         }
     }
