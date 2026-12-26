@@ -10,6 +10,34 @@ Choose Mortal, Guardian, Archangel or Seraphim. Higher difficulties add enemy ro
 
 On your first flight, choose who steers and who fires: you, the autopilot or a mix. Flying manually raises the score multiplier. Change it before any round in the hangar's CTRL tab.
 
+## Celestial Forge
+
+Open **Forge** or press **F** in the hangar or during a flight. Combat pauses while the panel is open. Each weapon unlocks two paths at mastery level 3. Select one path to commit immediately, or return to the game and decide later. The gold Forge button shows how many decisions are ready.
+
+- Choices follow the weapon when swapping. Matching orb copies share one choice and ship weapons have their own.
+- Starting a new Campaign or Forever War resets paths. Evolve restores the choices in the round 20 checkpoint.
+- Foundry variants inherit the base weapon’s options and keep separate mastery and choices. Existing mastery perks and equipment sets remain active.
+
+| Weapon family | First path | Second path |
+| --- | --- | --- |
+| Vulcan Gatling | Siege Rounds | Twin Feed |
+| Dawn Pulse Gatling | Storm Relay | Frost Coil |
+| Ion Railgun | Gravity Well | Splinter Lance |
+| Shotgun | Ember Rain | Magnetic Choke |
+| Archangel Swarm | Seraph Brood | Antimatter |
+| Lunar Crescent | Returning Tide | Eclipse |
+| Cherub Hunter | Choir Carrier | Martyr |
+| Censer Flak | Cinder Veil | Afterglow |
+| Large Beam | Prism Array | Solar Pillar |
+| Missile Barrage | Ripple Launch | Seismic Charge |
+| Multi-Stream | Needle Drive | Starburst |
+| Micro Spread | Scatter Crown | Coherent Fan |
+| Mini Homing | Pursuit Drive | Winter Bite |
+| Cryo Laser | Glacier Wall | Mirror Lance |
+| Chain Lightning | Relay Crown | Thunderhead |
+
+Keep `engine/forge.js` next to the game in its engine folder. The deployment build copies this file to `dist/engine/`. Run `node test-forge.mjs` from the repository root to verify path coverage and projectile behavior.
+
 ## Forever War
 
 Select Forever War on the title screen and choose a difficulty. The preflight hangar includes all parts, weapon choices, cosmetics and three orbs. This loadout is separate from Campaign and Evolve. Weapons start at level 1 each flight and retain earned XP when swapped. Matching orb weapons share their own progression.
@@ -72,3 +100,26 @@ npx wrangler dev
 ```
 
 The Hall Durable Object stores rankings in SQLite. Anonymous run tickets expire after 24 hours and are cleaned up on subsequent starts. The Worker rate-limits writes, validates submissions and accepts only one result per ticket. The browser calculates scores, so this is a casual leaderboard without verified replays or reserved names.
+
+### Battlefield events
+
+Campaign and Forever War draw from a seeded seven-event deck during timed formations. Each event has a two-second warning and seven seconds of activity. A quiet window protects the last ten seconds before bosses. Difficulty affects event spacing, meteor density and stellar pull.
+
+- Solar flares reduce predictive lead. Stellar collapse pulls the fighter and breakable shots sideways.
+- Amber meteor tracks and pink battery lanes threaten both sides. Environmental hits slow and weaken enemies, leaving the finishing blow to the player.
+- A drifting wreck screens breakable shots. Rogue squadrons exchange fire with nearby enemies.
+- Stay within the distress ring for one second to repair 10% hull and earn 300 base points.
+
+Run `node test-events.mjs` to check scheduling, hazards, rescue rewards and boss exclusions.
+
+### Enemy factions
+
+The incoming boss determines the fleet in Campaign and Forever War. Faction crests complement the existing alien weapon colors. The hangar shows the doctrine before launch. Rival squadrons belong to one of the two opposing factions and delay enemy fire during their raids.
+
+| Faction | Commanders | Formation doctrine | Signature attack |
+| --- | --- | --- | --- |
+| Solar Synod | Aurelius, Helios, Seraph | Increased fire cadence on attack runs | Golden Lances, three offset lanes |
+| Iron Sepulchre | Talos, Maw, Mothership | Heavy ships absorb half the first hit up to 20% of max hull | Iron Gate, a staggered wall with a safe gap |
+| Veil Choir | Daedalus, Chimera, Cathedral | Ranks trade firing speed every two seconds | Violet Helix, alternating fast and slow projectiles |
+
+The third attack in each five-attack cycle uses the faction signature unless an Evolve mutation is due. Run `node test-factions.mjs` to verify assignments and combat rules.
