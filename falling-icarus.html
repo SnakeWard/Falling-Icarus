@@ -4789,6 +4789,9 @@
                 } catch (_) {}
             }
 
+            // Reserve the upper half for enemy formations and extended boss arms.
+            get flightCeiling() { return this.height * .5; }
+
             resizeCanvas() {
                 const shell = document.getElementById('game-shell');
                 const viewport = window.visualViewport;
@@ -4811,7 +4814,7 @@
                 if (this.player) {
                     if (this.getControlMode(true).manualSteering) {
                         this.player.x = Math.max(22, Math.min(this.width - 22, this.player.x));
-                        this.player.y = Math.max(this.height * 0.43, Math.min(this.height - 36, this.player.y));
+                        this.player.y = Math.max(this.flightCeiling, Math.min(this.height - 36, this.player.y));
                     } else {
                         this.player.y = this.height - 56;
                         this.player.x = Math.max(24, Math.min(this.width - 24, this.player.x));
@@ -5982,7 +5985,7 @@
                     const radius=b.finalFormation?Math.min(this.width*.34,Math.max(88,b.orbitRadius*1.35)):b.orbitRadius;
                     ship.x=b.x+side*radius*Math.cos(b.axis);
                     // Keep the lowest carrier within chain reach of the manual flight boundary.
-                    const vertical=Math.min(radius,this.height*.43-56+ship.bays.chain.max-b.y);
+                    const vertical=Math.min(radius,this.flightCeiling-56+ship.bays.chain.max-b.y);
                     ship.y=b.y+side*vertical*Math.sin(b.axis);
                     ship.vx=(ship.x-x)/dt;ship.vy=(ship.y-y)/dt;
                     ship.hitFlash=Math.max(0,ship.hitFlash-dt);
@@ -7102,7 +7105,7 @@
                     dy = this.input.joystickY;
                 } else if (dx === 0 && dy === 0 && this.input.pointerTarget) {
                     const tx = this.input.pointerTarget.x - p.x;
-                    const ty = this.input.pointerTarget.y - p.y;
+                    const ty = Math.max(this.flightCeiling, this.input.pointerTarget.y) - p.y;
                     const distance = Math.hypot(tx, ty);
                     if (distance > 5) {
                         const strength = Math.min(1, distance / 46);
@@ -7123,7 +7126,7 @@
                 p.x += p.vx * dt;
                 p.y += p.vy * dt;
 
-                const minY = this.height * 0.43;
+                const minY = this.flightCeiling;
                 const maxY = this.height - 36;
                 if (p.x < 22 || p.x > this.width - 22) p.vx = 0;
                 if (p.y < minY || p.y > maxY) p.vy = 0;
