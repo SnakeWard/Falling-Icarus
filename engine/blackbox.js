@@ -148,8 +148,9 @@ window.IcarusBlackBox=class {
         };
         bars('Incoming damage · '+fmt(this.shield)+' shield + '+fmt(this.hull)+' hull',this.sources);
         bars('Enemy kills by faction',this.kills);
+        g.squadron?.report(box);
         const main=ordered(this.sources)[0]?.[0]||'';
-        const low=rows.filter(r=>r.fired>=10).sort((a,b)=>a.connected/a.fired-b.connected/b.fired)[0];
+        const low=rows.filter(r=>r.fired>=10&&!r.name.startsWith('Wing · ')).sort((a,b)=>a.connected/a.fired-b.connected/b.fired)[0];
         add(box,'h3','Refit advice');
         add(box,'p',/collision|diver|impact/i.test(main)?main+' caused the most damage. Try a scatter weapon to clear close attackers.':
             /beam|blast|ray|meteor|battery/i.test(main)?main+' caused the most damage. Favor a faster engine to escape marked lanes.':

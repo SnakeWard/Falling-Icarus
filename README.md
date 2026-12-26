@@ -168,3 +168,34 @@ After the death cinematic, open **Black Box · Replay & Report** on the game-ove
 Weapon rows track each mount type and weapon across loadout changes. A volley counts once if it deals damage or intercepts a shot, regardless of pellet count, chain hits or splash. Damage includes destructible systems and excludes overkill. Faction kills count enemy units, with boss encounters reported separately. Incoming damage records shield and hull actually lost. A near miss counts once when a projectile passes within ten pixels of the hit boundary outside invulnerability.
 
 Best score, enemy kills and near misses are local to each mode and difficulty. Automated sessions do not save records. Run `node test-blackbox.mjs` to exercise the recorder and attribution rules.
+
+### Environmental combat
+
+The hangar and the in-flight sector strip show the active rule. Forever War interpolates continuous effects during the existing pre-boss scenery blend. Environmental movement affects player projectiles and breakable enemy shots. Instant beams and non-breakable enemy attacks retain their paths.
+
+| Sector | Combat rule |
+| --- | --- |
+| Planetfall | Breakable enemy shots travel 9% slower. |
+| Event Horizon | Shots bend toward the moving disk. |
+| Nebula palettes | Predictive lead fluctuates between 36% and 88%. |
+| Shattered Belt / Planetary Rings | Moving rock cover blocks physical player shots and breakable enemy shots. Ring fragments are smaller and weaker. |
+| Ember Caldera / Dying Sun | Pulse heat rises 16% / 26% faster. The sun also reduces vent speed by 18%. |
+| Sapphire Atolls / Stellar Nursery | Existing shield regeneration increases by 25% / 15%. |
+| Aurora Glacier / Frozen Abyss | Pulse vent speed increases by 35% / 26%. The abyss also slows shots by 13%. |
+| The Fold | Twisting trajectories, speed changes and lateral pull intensify with boss phase. |
+| Cathedral Graveyard | A marked battery lane strikes after 1.65 seconds, slowing enemies and damaging the fighter. |
+| Binary Star System | Opposing tides alternately pull the fighter and bend fire. |
+| Supernova Remnant | Projectile speed pulses between 84% and 116%. |
+| The Celestial Gate | Outgoing shots accelerate in waves. |
+| Shattered World | Destroy falling debris for 3 scrap or up to 4 shield in Forever War. |
+| Galactic Core | Lateral shear bends shots across the field. |
+
+The battery and dangerous debris stay clear of bosses and other battlefield events. Run `node test-terrain.mjs` to check the scene rules, transitions, collisions and warnings.
+
+### Squadron
+
+Open Squadron in the hangar to recruit, deploy or recall up to two pilots. Solo play remains available. Campaign and Evolve share a browser-local roster, one starting credit and an additional recruitment credit per 75 seconds of active combat, including solo time. Credits stop at five total. Forever War has a separate loadout with every pilot available, starting at level one each run.
+
+Deployed pilots gain one XP per second. Levels 2–5 unlock at 60, 150, 280 and 450 XP, improving cooldowns. Level three grants a role specialization. Paladin intercepts two breakable shots, Valkyrie pierces enemies, Cherub doubles emergency hull repairs, Ophanim expands its jamming field and Revenant increases blast radius. Wingmen are support units without independent collision or hull health. They do not occupy orb or relic slots.
+
+Black Box reports pilot service time and contributions. Attack pilots have separate weapon rows. Automated test sessions use temporary records. Run `node test-squadron.mjs` to check recruitment, combat roles, progression and mode isolation.

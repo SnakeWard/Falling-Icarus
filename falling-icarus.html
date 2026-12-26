@@ -731,6 +731,24 @@
         #flight-log th{color:#99c9e8;font-size:10px}
         #flight-log .flight-bar{display:flex;justify-content:space-between;padding:4px 8px;margin:3px 0;background:linear-gradient(90deg,#28435d var(--v),#101c2d var(--v))}
         @media(max-width:720px){#flight-log .flight-body{display:block;padding:0 10px 12px}#flight-log aside{position:static}#flight-log canvas{height:36dvh}#flight-log table{font-size:11px}}
+        #sector-rule{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);max-width:98%;width:max-content;pointer-events:none;background:#040d1cd9;color:#b2dcea;font:10px/1.35 system-ui;letter-spacing:.02em;padding:1px 6px;border-radius:5px;text-align:center}
+        #sector-intel{font:10px/1.3 system-ui;color:#8ad7ec}
+        #squad-open,#squadron-panel button{cursor:pointer;border:1px solid #65759e;color:#ccdfff;background:#18243c;padding:6px 9px;font:600 11px system-ui;border-radius:6px}
+        #squad-open{padding:2px 4px;font-size:10px}
+        #squadron-panel{margin:auto;width:min(96vw,570px);max-height:88dvh;overflow:auto;background:linear-gradient(145deg,#14223b,#050a17 60%);border:1px solid #8e7954;border-radius:15px;color:#d3e2f6;font:13px/1.4 system-ui}
+        #squadron-panel::backdrop{background:#020615e3}
+        #squadron-panel header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:14px;background:#0c1528;border-bottom:1px solid #53506a}
+        #squadron-panel h2{font:bold 16px Georgia;letter-spacing:.14em;color:#ffe4a8}
+        #squadron-panel section{padding:12px}
+        #squadron-panel p{font-size:12px;margin:0 0 7px}
+        #squadron-panel article{display:grid;grid-template-columns:clamp(38px,12vw,68px) 1fr auto;align-items:center;gap:10px;border:1px solid #30435b;background:#0b1426c9;border-radius:10px;padding:10px;margin-top:8px;font-size:12px}
+        #squadron-panel canvas{width:100%}
+        #squadron-panel strong{color:var(--pilot);font:bold 16px Georgia;display:block;margin-bottom:4px}
+        #squadron-panel small{display:block;color:#b0bed5;font-size:11px;margin:3px 0}
+        #squadron-panel .deployed{border-color:var(--pilot);background:#15263b}
+        #squadron-panel progress{display:block;width:100%;height:6px;accent-color:var(--pilot)}
+        #squadron-panel button:disabled{opacity:.55;cursor:default}
+        #squadron-panel button:enabled:hover{background:#2a4364}
     </style>
 </head>
 <body>
@@ -827,6 +845,7 @@
         <!-- Main Playable Canvas Container -->
         <main id="canvas-stage">
             <canvas id="game-canvas"></canvas>
+            <div id="sector-rule" hidden></div>
 
             <!-- Boss Telemetry Banner (Visible during Boss Fights) -->
             <div id="boss-hud" class="hidden absolute hud-glass pointer-events-none z-10">
@@ -978,9 +997,11 @@
                         <span id="intel-mutator" class="truncate">Clear Sky • Solar Phalanx</span>
                         <span id="intel-weak" class="text-emerald-300 font-bold shrink-0 ml-2">WEAK: CRYO/PIERCE</span>
                     </div>
+                            <div id="sector-intel"></div>
                             <div id="intel-house" style="font-size:10px;line-height:1.35"></div>
                             <div style="display:flex;gap:4px"><button id="nemesis-open" style="flex:1" type="button" hidden>Command archive</button>
-                            <button id="relic-open" type="button" hidden>Reliquary</button></div>
+                            <button id="relic-open" type="button" hidden>Reliquary</button>
+                            <button id="squad-open" type="button" hidden>Squadron</button></div>
                 </div>
 
                 <!-- Live Ship Stats & Quick Repair Bar -->
@@ -1141,6 +1162,12 @@
             <section></section>
         </div>
     </dialog>
+    <dialog id="squadron-panel" aria-labelledby="squad-title">
+        <header><h2 id="squad-title">SQUADRON</h2><button type="button">Close</button></header>
+        <section></section>
+    </dialog>
+    <script defer src="engine/squadron.js"></script>
+    <script defer src="engine/terrain.js"></script>
     <script defer src="engine/blackbox.js"></script>
     <dialog id="forge-panel" aria-labelledby="forge-heading">
             <header><small>✦ &nbsp; WEAPON MASTERY</small>
@@ -4719,6 +4746,7 @@
                     this.dom.screenHangar.classList.add('hidden');
                     this.state = 'playing';
                     this.lastTime = performance.now();
+                    this.squadron?.launch();
                     this.hall.launch(event);
                     if(this.war)this.war.fly();else this.startRound(this.round);
                 });
@@ -4993,6 +5021,8 @@
                 this.attackFormation=null;
                 this.relics?.reset(mulberry32(hashSeed('relics|'+seedText+'|'+this.relics.owned.length+'|'+this.relics.misses)),mulberry32(hashSeed('relic-effects|'+seedText)));
                 this.relics?.refresh();
+                this.terrain?.reset();
+                this.squadron?.reset();
                 this.logbook?.reset();
                 this.promotion=null;
                 this.events=window.IcarusEvents ? new window.IcarusEvents(this,mulberry32(hashSeed('events|'+seedText+'|'+this.modeSelect.value+'|'+this.difficulty.rows))) : null;
@@ -5184,12 +5214,14 @@
                 this.sound.setMusicKind('repose', true);
                 this.recomputeShipStats(true); // Full Aegis shield recharge between rounds
                 this.sky.prepare(this.ladder.seedStr,this.round);
+                if(this.terrain)document.getElementById('sector-intel').textContent=this.sky.name+' · '+this.terrain.describe(this.sky);
                 if(!this.war)this.foundryStock();
                 this.foundryFilter=null;
                 this.dom.hangarTitle.textContent = title;
                 this.player.trainingNews=[];
                 this.dom.hangarSubtitle.textContent = this.difficulty.name+" ×"+this.difficulty.score+" • "+subtitle+" • "+this.sky.name;
                 this.dom.btnLaunchRound.textContent = `LAUNCH ROUND ${this.round}`;
+                this.squadron?.refresh();
                 this.dom.screenHangar.classList.remove('hidden');
                 this.syncControlTabs();
                 this.syncManualControls();
@@ -5872,6 +5904,7 @@
             // ROUND, WAVE & DURABLE MULTI-PHASE BOSS SPAWNING
             // ========================================================================
             startRound(roundNum) {
+                this.terrain?.reset();
                 this.sky.prepare(this.ladder.seedStr,roundNum);
                 this.sky.time=this.sky.distance=this.sky.swirl=0;
                 this.clearedWaves=0;
@@ -6963,7 +6996,7 @@
                     }
                 }
                 t = Math.max(0, Math.min(1.5, t));
-                t *= this.events?.lead ?? 1;
+                t *= (this.events?.lead ?? 1)*(this.terrain?.lead ?? 1);
 
                 const px = Math.max(18, Math.min(this.width - 18, target.x + vx * t));
                 const py = Math.max(18, Math.min(this.height - 80, target.y + vy * t));
@@ -7141,7 +7174,7 @@
                     score -= Math.abs(candidateX - this.width / 2) * 0.14;
                 }
 
-                const eventBias=this.events?.lane(candidateX)||0;
+                const eventBias=(this.events?.lane(candidateX)||0)+(this.terrain?.lane(candidateX)||0);
                 score+=eventBias;
                 if(eventBias < -140)immediateThreat=true;
                 score -= Math.abs(candidateX - p.x) * 0.12;
@@ -7189,6 +7222,7 @@
                         rechargeTime-=slowed*.5;
                     }
                 }
+                rechargeTime*=this.terrain?.regen??1;
                 if(p.maxShield>0&&this.shieldOnline())this.relics?.overflow(p.shield+rechargeTime*c.shieldRegen-p.maxShield);
                 if (p.shield < p.maxShield) {
                     p.shield = Math.min(p.maxShield, p.shield + rechargeTime * c.shieldRegen);
@@ -7304,14 +7338,14 @@
                     const wait=Math.min(dt,mount.ventDelay);
                     mount.ventDelay-=wait;dt-=wait;
                 }
-                mount.heat=Math.max(0,mount.heat-dt/mount.ventTime);
+                mount.heat=Math.max(0,mount.heat-dt*(this.terrain?.cool??1)/mount.ventTime);
                 if(!mount.heat)mount.hot=false;
             }
 
             chargePulse(mount,level){
                 const growth=gunStats('pulse_laser',level).growth;
                 const cool=this.forge?.choice(mount.weaponId||mount.id,!!mount.weaponId)?.[0]==='cool';
-                mount.heat=Math.min(1,(mount.heat||0)+(.05+.026*growth)*(cool?.8:1));
+                mount.heat=Math.min(1,(mount.heat||0)+(.05+.026*growth)*(cool?.8:1)*(this.terrain?.heat??1));
                 mount.ventTime=(1.55-.95*growth)*(cool?.82:1);
                 mount.hot=mount.heat>=1;
                 mount.ventDelay=mount.hot?0:.32;
@@ -7518,9 +7552,11 @@
                     }
                     if(b.trail){ b.trail.push({x:b.x,y:b.y}); if(b.trail.length>6)b.trail.shift(); }
                 }
-                const x=b.x,y=b.y,dx=b.vx*dt,dy=b.vy*dt;
+                const travel=this.terrain?.step(b,dt)??dt;
+                const x=b.x,y=b.y,dx=b.vx*travel,dy=b.vy*travel;
                 const len=Math.hypot(dx,dy)||1;
                 b.x+=dx; b.y+=dy;
+                if(this.terrain?.block(b,x,y,false))return false;
                 const hits=[];
                 const test=t=>{
                     if(t.dead || b.hit?.has(t)) return;
@@ -8234,6 +8270,7 @@
                 const d = this.bossDeath;
                 if (!d) return;
                 if(this.logbook)this.logbook.bosses++;
+                this.squadron?.save();
                 this.relics?.clearBattle();
                 if(!this.war)this.scrap += d.bossScrap;
                 this.score += d.scoreGain;
@@ -8632,6 +8669,7 @@
             triggerGameOver() {
                 this.state = 'gameover';
                 this.syncManualControls();
+                this.squadron?.save();
                 this.logbook?.finish();
                 this.hall.finish(this);
                 this.dom.goScore.textContent = this.score.toLocaleString();
@@ -9335,8 +9373,10 @@
                         }
                     }
 
-                    b.x += b.vx * dt;
-                    b.y += b.vy * dt;
+                    const prevX=b.x,prevY=b.y,travel=this.terrain?.step(b,dt)??dt;
+                    b.x += b.vx * travel;
+                    b.y += b.vy * travel;
+                    if(this.terrain?.block(b,prevX,prevY,false)){this.playerBullets.splice(i,1);continue}
 
                     // Record thin ribbon smoke trail behind active missiles
                     if (b.isMissile) {
@@ -9415,8 +9455,10 @@
                         continue;
                     }
                     b.age += shotDt;
-                    b.x += b.vx * shotDt;
-                    b.y += b.vy * shotDt;
+                    const prevX=b.x,prevY=b.y,travel=this.terrain?.step(b,shotDt,true)??shotDt;
+                    b.x += b.vx * travel;
+                    b.y += b.vy * travel;
+                    if(b.breakable&&this.terrain?.block(b,prevX,prevY,true)){this.enemyBullets.splice(i,1);continue}
 
                     if (b.x < -30 || b.x > this.width + 30 || b.y < -30 || b.y > this.height + 30) {
                         this.enemyBullets.splice(i, 1);
@@ -9425,7 +9467,7 @@
 
                     // Sweep the segment so a fast rail shell cannot skip the fighter.
                     const dx=b.x-this.player.x,dy=b.y-this.player.y;
-                    const back=Math.max(0,Math.min(shotDt,(dx*b.vx+dy*b.vy)/(b.vx*b.vx+b.vy*b.vy||1)));
+                    const back=Math.max(0,Math.min(travel,(dx*b.vx+dy*b.vy)/(b.vx*b.vx+b.vy*b.vy||1)));
                     const clearance=Math.hypot(dx-back*b.vx,dy-back*b.vy)-b.radius-this.player.radius+3;
                     if(clearance<0){
                         this.turretImpact(b);
@@ -9745,9 +9787,11 @@
                 if(this.state!=='playing')return;
                 this.war?.tick(dt);
                 this.events?.update(dt);
+                if(this.state==='playing')this.terrain?.tick(dt);
                 if(this.state!=='playing')return;
                 this.updatePlayerAI(dt);
                 if(this.state!=='playing')return;
+                this.squadron?.tick(dt);
                 this.updateMissileQueue(dt);
 
                 // Wingtip slipstream contrails aligned with banked wingtips
@@ -9927,7 +9971,9 @@
                 }
 
                 // Wingtip slipstream contrails
+                this.terrain?.draw(ctx);
                 this.events?.draw(ctx);
+                this.squadron?.draw(ctx);
                 this.relics?.draw(ctx);
                 if (this.wingTrails.length > 1) {
                     ctx.save();
@@ -11995,6 +12041,7 @@
                             steps++;
                         }
                         this.render();
+                        if(this.terrain)this.terrain.badge.hidden=this.state!=='playing';
                         this.logbook?.capture();
                         this.sky.bake();
                         this.war?.next?.bake();
@@ -12141,6 +12188,15 @@
             document.querySelector('[data-tab="foundry"]').hidden=!FOUNDRY.length;
             const game = new FallingIcarusGame();
             if(window.IcarusForge)game.forge=new window.IcarusForge(game,{...PRIMARY_WEAPONS,...SECONDARY_WEAPONS});
+            if(window.IcarusSquadron){
+                let store;
+                if(!navigator.webdriver&&!['test','aiTest','playtest'].some(k=>new URLSearchParams(location.search).has(k))){
+                    try{store=window.localStorage}catch{}
+                }
+                game.squadron=new window.IcarusSquadron(game,store);
+                game.squadron.bind();
+            }
+            if(window.IcarusTerrain)game.terrain=new window.IcarusTerrain(game);
             if(window.IcarusBlackBox){
                 let storage;
                 if(!navigator.webdriver&&!['test','aiTest','playtest'].some(k=>new URLSearchParams(location.search).has(k))){
