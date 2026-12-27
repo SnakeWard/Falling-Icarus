@@ -392,12 +392,12 @@ function meteor(c,e,w,h,p){
 }
 
 // Twin articulated focusing vanes frame a plated, recessed emitter.
-function cannon(c,age,duration,warning,x,h,col,r,p){
+function cannon(c,age,duration,warning,x,h,col,r,p,mounted=false){
     if(age < -warning||age>duration)return;
     const charge=clamp(1+age/warning),fired=age>=0,fire=clamp(age/duration);
     if(!fired)lane(c,x,0,h,col,r,charge);
     c.save();c.translate(x,0);
-    const y=61+20*charge-9*Math.exp(-fire*5)*sin(PI*fire);
+    const y=(mounted?0:61+20*charge)-9*Math.exp(-fire*5)*sin(PI*fire);
     if(fired){
         const beam=ramp(c,-r,0,r,0,col+'c5',col,'#fff6dd',col,col+'c5');
         c.fillStyle=ramp(c,-r*3,0,3*r,0,col+'00',col+'66',col+'00');c.fillRect(-r*3,0,6*r,h);
@@ -412,6 +412,7 @@ function cannon(c,age,duration,warning,x,h,col,r,p){
         c.globalCompositeOperation='source-over';
     }
     c.translate(0,y);
+    if(mounted)c.scale(.67,.67);
     const brass=metal(c,-18,36,true),plate=metal(c,-24,47);
     for(const s of [-1,1]){
         c.save();c.scale(s,1);
@@ -724,15 +725,18 @@ window.IcarusEvents=class Battlefield {
     cancel(){
         for(const u of this.jammed)u.solarJam=0;
         this.jammed.clear();this.ejections=[];
-        this.field=null;this.kind=null;this.remaining=0;this.paths=[];this.duels=[];
+        this.signature=null;this.field=null;this.kind=null;this.remaining=0;this.paths=[];this.duels=[];
     }
     plan(seconds){
         this.cancel();
         this.tier=this.g.difficulty.rows-3;
         this.remaining=seconds>=27?[1,2,2,3][this.tier]+Number(!!this.g.war):0;
         this.wait=6+this.rng()*3;
+        if(seconds>40)this.signature=window.IcarusEncounters?.hazard(this.g.sky);
     }
     next(){
+        // If this is the final card, hold it for the scheduled encounter.
+        if(this.signature&&this.bag.length===1&&this.bag[0]===this.signature)this.bag.pop();
         if(!this.bag.length){
             this.bag=Object.keys(deck);
             for(let i=this.bag.length-1;i>0;i--){
@@ -740,6 +744,10 @@ window.IcarusEvents=class Battlefield {
                 [this.bag[i],this.bag[j]]=[this.bag[j],this.bag[i]];
             }
             if(this.bag.at(-1)===this.previous)this.bag.unshift(this.bag.pop());
+        }
+        if(this.signature&&this.bag.at(-1)===this.signature){
+            const other=this.bag.findIndex(k=>k!==this.signature&&k!==this.previous);
+            this.bag.push(this.bag.splice(Math.max(0,other),1)[0]);
         }
         return this.previous=this.bag.pop();
     }
@@ -795,6 +803,30 @@ window.IcarusEvents=class Battlefield {
             bias-=Math.max(0,gap)*6*clamp((1.3-time)*2);
         }
         return bias;
+    }
+    // Pilots on the solar limb see the same advance warning as the player.
+    // Ease back onto the original route when a front passes or the event ends.
+    avoidFlare(e,dt){
+        const active=this.kind==='flare'&&this.g.sky?.theme===9;
+        if(!active&&!e.solarDodge)return;
+        let target=0;
+        if(active&&e.slot.ready&&!e.solarJam){
+            for(const a of this.ejections){
+                if(a.hit.has(e))continue;
+                const age=this.t-a.at;
+                if(age< -1.3||age>transit)continue;
+                const top=this.front(a,0),end=this.front(a,1);
+                const f=clamp((e.y-top.y)/(end.y-top.y));
+                const eta=transit*(Math.sqrt(.65**2+1.4*f)-.65)/.7-age;
+                if(eta<-.25||eta>1.3)continue;
+                const front=this.front(a,f),gap=e.x-front.x;
+                const need=front.r+front.band+e.radius+5-Math.abs(gap);
+                target=(Math.sign(gap)||a.sign)*Math.max(0,Math.min(58,need))*clamp((1.3-eta)*2);
+            }
+        }
+        e.solarDodge=(e.solarDodge||0)+(target-(e.solarDodge||0))*(1-Math.exp(-dt*4.2));
+        if(!target&&Math.abs(e.solarDodge)<.04)e.solarDodge=0;
+        e.x+=e.solarDodge;
     }
     disrupt(a,u,x,y){
         const g=this.g;
@@ -928,6 +960,16 @@ window.IcarusEvents=class Battlefield {
             return;
         }
         if(!this.kind){
+            // Spend an existing event slot on the local climax. Leave enough
+            // time for the complete warning and both fronts before withdrawal.
+            if(this.signature&&this.remaining&&(this.remaining===1||g.formationTimeLeft<=33)){
+                if(g.formationTimeLeft<=24&&g.formationTimeLeft>19){
+                    this.bag=this.bag.filter(kind=>kind!==this.signature);
+                    this.remaining--;this.previous=this.signature;this.signature=null;
+                    this.start(this.previous);
+                }
+                return;
+            }
             if(this.remaining&&g.formationTimeLeft>19&&(this.wait-=dt)<=0){
                 this.remaining--;this.start(this.next());
             }
@@ -1003,8 +1045,10 @@ window.IcarusEvents=class Battlefield {
     }
     // Static art hooks also cover the terrain-specific debris and gun.
     static terrainGun(c,g,gun){
-        const t=gun.age-1.65;
-        cannon(c,t,.26,1.65,gun.x*g.width,g.height,'#ffa34b',9,g.sky.reduced?0:t);
+        const t=gun.age-1.65,y=(gun.y||0)*g.height;
+        c.save();c.translate(0,y);
+        cannon(c,t,.26,1.65,gun.x*g.width,g.height-y,'#ffa34b',9,g.sky.reduced?0:t,!!gun.mount);
+        c.restore();
     }
     static terrainRock(c,g,a){
         const x=a.x*g.width,y=a.y*g.height;

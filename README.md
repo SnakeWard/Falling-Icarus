@@ -272,3 +272,18 @@ Rock, ice and armored debris block ordinary shots from both sides. Break them to
 Galactic War records prior sorties per system in the pilot's browser, separately for each solo campaign and shared season. Return flights show wrecks. Losses slightly accelerate enemy patrol fire, up to 5%, until a win. A completed objective reduces the number of targets needed on future visits by one. Liberated neighboring supply routes send allied patrols that slow enemy fire on approach. These effects stay local to that pilot. Territory, influence and siege credit still use the existing map rules.
 
 Run `node test-director.mjs` and `node test-galaxy-mastery.mjs` to check encounter timing, branching, cover, boss rewards and battlefield history.
+
+### Cinematic encounters
+
+Four locations have signature sequences. The hangar and the approach indicator identify the encounter. Their effects follow the current environment, including Galactic War systems and the pre-boss blend in Forever War.
+
+| Location | Encounter | What to watch for |
+| --- | --- | --- |
+| Cathedral Graveyard | The Last Procession | Blue light in a hangar signals a launch. Watch for a fixed amber firing lane beneath the dreadnought. Its fractured rose window opens around the incoming flagship. |
+| Shattered World | Planetary Collapse | Break through debris, then watch the plates separate as the core bursts. The fragments during the boss entrance are visual effects. |
+| Dying Sun | The Final Dawn | A solar flare bends ordinary fire. Enemy pilots try to escape the two ejections. The flagship rises through the solar limb. |
+| Event Horizon | The Point of No Return | A gravitational collapse peaks before the boss appears. Wreckage stretches along the disk as the flagship emerges. |
+
+The flight's existing enemies supply the cathedral hangars. The flare and collapse use existing hazard slots on timed flights. Boss entrance animations stay inside the usual invulnerability window. The game falls back to its standard entrance when the carrier artwork is unavailable.
+
+Run `node test-encounters.mjs` to verify launch counts, fixed battery lanes, difficulty budgets, encounter handoff and the artwork fallback.

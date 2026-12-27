@@ -94,7 +94,8 @@ window.IcarusTerrain=class {
         this.fold=w[7]*(1+.09*((g.boss?.phase||1)-1));
         this.out=1+w[14]*(.13+.12*Math.cos(t*1.8));
         this.incoming=1-w[0]*.09;
-        this.distortion=!!(w[1]||w[7]||w[11]||w[13]||w[16]||w[17]);
+        this.flux=g.events?.kind==='flare'?w[9]*Math.sin(Math.PI*clamp(g.events.t/7)):0;
+        this.distortion=!!(this.flux||w[1]||w[7]||w[11]||w[13]||w[16]||w[17]);
         this.surge=1+w[13]*.16*Math.sin(t*2.3)-w[17]*.13;
         const disk=s.theme===1?s:next;
         this.center=disk?.horizon?.(g.width,g.height).x??g.width*.48;
@@ -113,7 +114,8 @@ window.IcarusTerrain=class {
         const w=this.weights;
         const turn=100*w[1]*Math.tanh((this.center-b.x)/95)+74*this.tide
             +this.fold*104*Math.sin(this.g.elapsed*2+b.y*.012)
-            +w[16]*82*Math.sin(b.y*.01+this.g.elapsed);
+            +w[16]*82*Math.sin(b.y*.01+this.g.elapsed)
+            +this.flux*138*Math.sin(b.y*.014+this.g.elapsed*1.7);
         if(turn&&Math.abs(b.vx)<720)b.vx+=turn*dt;
         const warp=this.fold*.18*Math.cos(this.g.elapsed*2+b.y*.012);
         return dt*(this.surge+warp)*(hostile?this.incoming:this.out);
@@ -125,7 +127,8 @@ window.IcarusTerrain=class {
         if(id===10){
             if(!clear){this.gun=null;this.fire=Math.max(this.fire,3)}
             if(clear&&!this.gun&&(this.fire-=dt)<=0){
-                this.gun={x:[.26,.72,.47,.83][this.sequence++%4],age:0};
+                const seq=this.sequence++;
+                this.gun=g.director?.encounter?.battery?.(seq)??{x:[.26,.72,.47,.83][seq%4],age:0};
                 this.fire=9;
             }
             const gun=this.gun;
@@ -133,11 +136,15 @@ window.IcarusTerrain=class {
                 gun.age+=dt;
                 if(gun.age>=1.65&&!gun.fired){
                     gun.fired=true;
-                    const x=gun.x*g.width;
-                    for(const e of g.enemies)if(!e.dead&&Math.abs(e.x-x)<e.radius+9){
+                    const x=gun.x*g.width,y=(gun.y||0)*g.height;
+                    if(gun.mount)g.sound?.cue?.('procession-gun',.45,gun.x*2-1,.04,true,s=>{
+                        s('lowpass',4800,160,.56,.48);s('sine',142,48,.36,.16);
+                        s('bandpass',3300,700,.34,.21,.03);
+                    });
+                    for(const e of g.enemies)if(!e.dead&&(!gun.mount||e.y+e.radius>=y)&&Math.abs(e.x-x)<e.radius+9){
                         e.chillTimer=1.4;g.spawnBurst(e.x,e.y,'#ffbf72',6);
                     }
-                    if(Math.abs(g.player.x-x)<g.player.radius+9)g.damagePlayer(9,'Cathedral battery');
+                    if(g.player.y+g.player.radius>=y&&Math.abs(g.player.x-x)<g.player.radius+9)g.damagePlayer(9,'Cathedral battery');
                 }
                 if(gun.age>1.91)this.gun=null;
             }

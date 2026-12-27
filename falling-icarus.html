@@ -262,6 +262,7 @@
             background: linear-gradient(90deg, transparent, rgba(2,6,23,0.88) 18%, rgba(2,6,23,0.88) 82%, transparent);
             text-shadow: 0 0 18px currentColor;
         }
+        #boss-announcement.breach-title {top:62%}
         #boss-announcement.announce-in {
             animation: bossAnnounce 1.65s ease both;
         }
@@ -1196,8 +1197,9 @@
     <script defer src="engine/war-rules.js"></script>
     <script defer src="engine/galaxy-map.js"></script>
     <script defer src="engine/galaxy.js"></script>
+    <script defer src="engine/encounters.js"></script>
     <script defer src="engine/director.js"></script>
-<script defer src="engine/terrain.js"></script>
+    <script defer src="engine/terrain.js"></script>
     <script defer src="engine/blackbox.js"></script>
     <dialog id="forge-panel" aria-labelledby="forge-heading">
             <header><small>✦ &nbsp; WEAPON MASTERY</small>
@@ -3192,7 +3194,7 @@
                 Object.assign(this,sector(round,override));
                 const token=++this.job,hash=hashSeed('sky|'+key),rng=mulberry32(hash);
                 this.travel=0;this.energy=0;this.variant=(hash%628)/100;this.ruins=null;this.plasma=null;
-                this.passage=this.swell=this.bank=0;
+                this.passage=this.swell=this.bank=this.rupture=0;
                 this.baker=null;this.baked=false;
                 this.time=0;this.distance=0;this.images=[];
                 this.swirl=0;this.orbitTravel=0;this.spin=0;this.twist=0;this.drive=0;
@@ -3271,6 +3273,17 @@
                         this.orbitTravel+=dt*speed*(1+this.drive*(2.4+1.6*progress));
                     }
                 }
+            }
+            sunPosition(w,h){
+                const r=Math.min(w,h)*(.225+.87*this.approach);
+                return {r,x:w*(.48-.36*this.approach+.07*this.drift),y:h*(.52-.18*this.approach)+r*.78};
+            }
+            corePosition(w,h){
+                const a=this.travel*.045+this.variant,angle=-.16+.13*Math.sin(a);
+                const r=Math.min(w,h)*(.15+.31*this.approach);
+                const cx=w*(.48+.035*Math.sin(a)+.085*this.drift),cy=h*(.33+.10*this.approach);
+                return {r,cx,cy,angle,x:cx+r*(.17*Math.cos(angle)+.02*Math.sin(angle)),
+                    y:cy+r*(.17*Math.sin(angle)-.02*Math.cos(angle))};
             }
             horizon(w,h){
                 return {x:w*(.48+.135*Math.sin(this.time*.14+this.cycle)),y:h*(.39+.09*Math.cos(this.time*.115))};
@@ -3430,8 +3443,8 @@
                         star(x,y,(.54+1.33*this.approach)*(i<4?4:1.6)*(.9+.25*Math.sin(a*8+i)),i%2?'#ffb069':'#87dbff');
                     }
                 }else if(id===9){
-                    const r=s*(.225+.87*this.approach);
-                    c.translate(w*(.48-.36*this.approach+.07*this.drift),h*(.52-.18*this.approach)+r*.78);c.rotate(-.37);
+                    const {r,x,y}=this.sunPosition(w,h);
+                    c.translate(x,y);c.rotate(-.37);
                     glow(0,0,r*1.47,'#ff4716');
                     if(!this.plasma)this.bake(Infinity);
                     c.save();c.rotate(t*.018);c.globalCompositeOperation='lighter';
@@ -3568,7 +3581,7 @@
                         crystal(w*(p.x+.24*z-.12),h*z,s*(.004+.02*p.light),a+i);
                     }
                 }else if(id===15){
-                    const r=s*(.15+.31*this.approach),cx=w*(.48+.035*Math.sin(a)+.085*this.drift),cy=h*(.33+.10*this.approach);
+                    const {r,cx,cy,angle}=this.corePosition(w,h);
                     const drift=t;
                     const debris=(near)=>{
                         for(let i=0;i<125;i++){
@@ -3587,19 +3600,19 @@
                         }
                     };
                     debris(false);
-                    c.save();c.translate(cx,cy);c.rotate(-.16+.13*Math.sin(a));
+                    c.save();c.translate(cx,cy);c.rotate(angle);
                     glow(-r*.52,-r*.6,r*1.32,'#4299de',.42);
                     glow(r*.11,0,r*.94,'#ff4313',.34+.6*this.swell);
                     c.save();c.translate(r*.17,-r*.02);c.rotate(t*.04);
-                    const core=r*(.22+.13*this.swell);
+                    const core=r*(.22+.13*this.swell)*(1-.72*this.rupture);
                     glow(0,0,core*2,'#fe5012',.81);
                     c.drawImage(this.images.at(-1),-core,-core,core*2,core*2);
                     c.restore();
                     const breaks=[[-.12,-.18],[-.08,-.02],[-.17,.24],[.26,-.12],[.17,.17]];
                     for(const i of [3,0,4,1,2]){
-                        const [x,y]=breaks[i],gap=.42+.67*this.approach+.56*this.swell+.12*Math.sin(t*.17+i)+.29*this.energy;
+                        const [x,y]=breaks[i],gap=.42+.67*this.approach+.56*this.swell+.12*Math.sin(t*.17+i)+.29*this.energy+1.16*this.rupture;
                         c.save();c.translate(r*x*gap,r*y*gap);
-                        c.rotate((i-2)*.035+.043*Math.sin(t*.074+i));
+                        c.rotate((i-2)*(.035+.069*this.rupture)+.043*Math.sin(t*.074+i));
                         c.drawImage(this.images[i+1],-r,-r,2*r,2*r);c.restore();
                     }
                     glow(.09*r,.04*r,.39*r,'#ff5815',.46+.32*this.swell+.1*Math.sin(t*1.4));
@@ -6118,6 +6131,7 @@
                 this.formationTimeLeft = 0;
                 this.holdingLine = false;
                 this.formationBreakPending = true;
+                this.director?.encounter?.withdraw?.();
                 this.waveTransitionTimer = 0;
                 let peeled = 0;
                 for (const e of this.enemies) {
@@ -7037,6 +7051,7 @@
                 this.dom.announceTitle.textContent = title;
                 this.dom.announceSubtitle.textContent = subtitle;
                 this.dom.announceKicker.style.color = color;
+                this.dom.announcement.classList.toggle('breach-title',!!(this.boss?.entering&&this.director?.encounter?.boss===this.boss));
                 this.dom.announcement.classList.remove('hidden', 'announce-in');
                 // Restart the CSS animation even when two protocols occur close together.
                 void this.dom.announcement.offsetWidth;
@@ -9102,6 +9117,7 @@
                     if(e.slot){
                         this.attackFormation.move(e,dt,speedMult);
                         this.director?.steer(e);
+                        if(!e.charging)this.events?.avoidFlare(e,dt);
                         if(!e.charging)this.events?.deflect(e,dt,e.type==='heavy'?3.9:2.65);
                         // Enforce clearance even during a freeze, resize or Evolve surge.
                         e.y=Math.min(e.y,limit);
@@ -10061,7 +10077,7 @@
                 }
 
                 // Count each formation once, before the timer can order a withdrawal.
-                if(this.wavePending && !this.boss && this.enemies.every(e=>e.dead)){
+                if(this.wavePending && !this.boss && !this.director?.encounter?.pending && this.enemies.every(e=>e.dead)){
                     this.attackFormation.route.cleared=true;
                     this.clearedWaves++;
                     this.wavePending=false;
@@ -10072,7 +10088,7 @@
                     if (this.formationTimeLeft <= 0) this.endFormationWindow();
                 }
 
-                if (!this.boss && this.enemies.length === 0 && !this.holdingLine) {
+                if (!this.boss && this.enemies.length === 0 && !this.holdingLine && !this.director?.encounter?.pending) {
                     this.waveTransitionTimer += dt;
                     const gap = this.formationBreakPending ? 0.4 : 0.8;
                     if (this.waveTransitionTimer >= gap) {
@@ -10304,7 +10320,7 @@
 
                 if (this.boss && !this.boss.deathHidden) {
                     if(this.boss.group)this.drawCapitalGroup(ctx,this.boss);
-                    else this.drawBoss(ctx, this.boss);
+                    else if(!this.director?.encounter?.drawEntrance(ctx,this.boss))this.drawBoss(ctx, this.boss);
                 }
 
                 // Keep crossing defenders and launching Divers visible over the hull.

@@ -54,7 +54,7 @@ function flare(c,x,y,r,color){
 window.IcarusDirector=class {
     constructor(g){this.g=g;this.reset()}
     reset(){
-        this.active=false;this.previous=null;this.progress=0;this.stage=0;
+        this.incoming=this.encounter=null;this.active=false;this.previous=null;this.progress=0;this.stage=0;
         this.cover=[];this.pods=[];this.foes=[];this.field=null;this.task=null;
     }
     brief(){
@@ -62,7 +62,8 @@ window.IcarusDirector=class {
         const [start,,,,end]=charts[g.sky.theme];
         const route=!g.war&&[20,40].includes(g.round)?'Gauntlet · Clear all waves':
             'Steer left for less fire or right for '+(g.war?'bonus score':'extra scrap')+'. Complete an optional objective to weaken the boss.';
-        return start+' → '+end+' · '+route;
+        const title=window.IcarusEncounters?.preview(g.sky);
+        return (title?title+' · ':'')+start+' → '+end+' · '+route;
     }
     plan(seconds,foes){
         const g=this.g,op=g.operation;
@@ -80,6 +81,8 @@ window.IcarusDirector=class {
         this.paths=routes[this.style];
         this.task={type,need:(type===2?2:2+Number(g.difficulty.rows>=5))-Number(!!this.field?.breach),count:0,done:false,live:false};
         this.scout=!!op?.supply;
+        this.incoming=this.encounter=null;
+        this.encounter=window.IcarusEncounters?.select(this,g.sky);
         this.updateSky();
     }
     updateSky(){
@@ -102,7 +105,13 @@ window.IcarusDirector=class {
     }
     tick(dt){
         const g=this.g;
-        if(!this.active||this.arrived||g.boss||g.bossDeath)return;
+        if(!this.active||g.bossDeath)return;
+        if(g.war&&!this.arrived){
+            this.encounter=window.IcarusEncounters?.select(this,g.sky);
+            this.incoming=window.IcarusEncounters?.select(this,g.war.next);
+        }
+        this.encounter?.tick(dt);
+        if(this.arrived||g.boss)return;
         this.time+=dt;
         const fraction=this.duration?1-g.formationTimeLeft/this.duration:
             (g.waveIndex-1+Math.min(.98,(g.attackFormation?.age||0)/9))/Math.max(1,g.currentRung.waveCount);
@@ -159,6 +168,7 @@ window.IcarusDirector=class {
             }
             e.patrolWing=wing;
         }
+        this.encounter?.wave?.();
     }
     steer(e){
         const t=e.slot.age,wing=e.patrolWing;
@@ -240,6 +250,7 @@ window.IcarusDirector=class {
         if(!this.active||this.arrived)return;
         this.progress=1;this.stage=4;this.arrived=true;this.task.live=false;this.shadows=[];
         this.fork=false;this.pods.length=0;this.clearCover();this.updateSky();
+        this.encounter?.arrival(b);
         if(!this.task.done)return;
         switch(this.task.type){
             case 0:b.relayFactor=.9;break;
@@ -296,6 +307,10 @@ window.IcarusDirector=class {
     // weapons or collisions until the normal encounter creates the boss.
     backdrop(c){
         const g=this.g;
+        if(g.state==='playing'&&this.active&&!g.bossDeath){
+            this.encounter?.backdrop(c);
+            this.incoming?.backdrop(c);
+        }
         if(g.state!=='playing'||!this.active||this.arrived||g.boss||g.bossDeath)return;
         const w=g.width,h=g.height,f=this.progress,reduced=g.sky.reduced;
         if(this.field?.sorties){
@@ -322,13 +337,14 @@ window.IcarusDirector=class {
             }
             c.restore();
         }
-        if(f<.84)return;
+        const reveal=1-(this.encounter?.ready?this.encounter.weight:0)-(this.incoming?.ready?this.incoming.weight:0);
+        if(f<.84||reveal<=0)return;
         const a=ramp(.84,1,f),u=reduced?.45:ease(a),multiple=this.foes.length>1;
         for(const [i,b] of this.foes.entries()){
             const size=w*(multiple?.65:1.08)*(.14+u);
             const x=w*(multiple?.27+.46*i:.5+.13*this.side*(1-u)),y=h*(.24+.17*u);
             c.save();c.translate(x,y);
-            c.globalAlpha=Math.sin(Math.PI*a)*.62;
+            c.globalAlpha=Math.sin(Math.PI*a)*.62*reveal;
             flare(c,0,0,size*.64,b.color);
             c.rotate(.16*(1-u)*this.side);
             if(!this.shadows[i]){
@@ -416,6 +432,8 @@ window.IcarusDirector=class {
             title='INBOUND   /   '+this.foes.map(b=>b.name).join(' + ');color=red;
         }else if(this.stage===0&&this.scout){
             title=this.place.toUpperCase()+'   /   ALLIED PATROL';color=teal;
+        }else if(this.stage===0&&this.encounter){
+            title=this.encounter.constructor.title.toUpperCase()+'   /   '+this.place.toUpperCase();color=gold;
         }
         c.save();
         const w=Math.min(g.width-18,318),x=g.width/2;
