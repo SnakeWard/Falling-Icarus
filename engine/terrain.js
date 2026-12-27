@@ -157,6 +157,12 @@ window.IcarusTerrain=class {
         const g=this.g;
         if(g.state!=='playing')return;
         c.save();
+        const art=window.IcarusEvents;
+        if(art?.terrainGun&&art.terrainRock){
+            if(this.gun)art.terrainGun(c,g,this.gun);
+            for(const a of this.rocks)if(a.hp>0)art.terrainRock(c,g,a);
+            c.restore();return;
+        }
         const lane=(x,color,size)=>{
             c.strokeStyle=color;c.lineWidth=size;c.beginPath();c.moveTo(x,0);c.lineTo(x,g.height);c.stroke();
         };

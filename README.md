@@ -122,6 +122,8 @@ Campaign and Forever War draw from a seeded seven-event deck during timed format
 - A drifting wreck screens breakable shots. Rogue squadrons exchange fire with nearby enemies.
 - Stay within the distress ring for one second to repair 10% hull and earn 300 base points.
 
+Keep `engine/event-light.png` beside `events.js`. It contains the solar surface, magnetic loops, accretion disk, rock relief and smoke textures. The same rocks and gun optics appear in the environmental hazards. To regenerate the artwork, run `node render-events.mjs` with Node 24. The checked-in texture ships with the game and needs no build step.
+
 Run `node test-events.mjs` to check scheduling, hazards, rescue rewards and boss exclusions.
 
 ### Enemy factions

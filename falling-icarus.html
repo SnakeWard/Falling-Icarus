@@ -10029,9 +10029,11 @@
                     ctx.translate(-d.x, -d.y);
                 }
 
-                // Wingtip slipstream contrails
+                // Lens the background only. Keep solid cover and warning tracks in world coordinates.
+                const skyEvent=this.events?.kind==='gravity'||this.events?.kind==='flare';
+                if(skyEvent)this.events.draw(ctx);
                 this.terrain?.draw(ctx);
-                this.events?.draw(ctx);
+                if(!skyEvent)this.events?.draw(ctx);
                 this.squadron?.draw(ctx);
                 this.relics?.draw(ctx);
                 if (this.wingTrails.length > 1) {
