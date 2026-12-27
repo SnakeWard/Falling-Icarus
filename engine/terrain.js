@@ -20,6 +20,48 @@ const rules=[
     'Deep freeze • Slower shots and faster cooling'
 ];
 const clamp=x=>Math.min(1,Math.max(0,x));
+// Collision radii and silhouettes share the same local scale.
+function drawCover(c,g,a){
+    c.save();c.translate(g.width*a.x,g.height*a.y);
+    c.rotate(a.seed+(g.sky.reduced?0:a.age*.22));c.scale(a.r,a.r);
+    c.globalAlpha=a.alpha;
+    const shape=(color,...points)=>{
+        c.beginPath();
+        for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+        c.closePath();c.fillStyle=color;c.fill();
+    };
+    if(a.material==='ice'){
+        const sides=7;
+        for(let j=0;j<sides;j++){
+            const theta=i=>i*2*Math.PI/sides;
+            const reach=i=>.91+.14*Math.sin(theta(i)*3+a.seed);
+            const x=i=>reach(i)*Math.cos(theta(i)),y=i=>reach(i)*Math.sin(theta(i));
+            const edge=c.createLinearGradient(x(j),y(j),-.23,.12);
+            edge.addColorStop(0,j%2?'#94e4fb':'#438aab');edge.addColorStop(.45,j%3?'#28608b':'#438db7');edge.addColorStop(1,'#112541');
+            shape(edge,x(j),y(j),x(j+1),y(j+1),-.23,.12);
+            shape('#abeafe99',x(j),y(j),.8*x(j)+.15*x(j+1),.8*y(j)+.15*y(j+1),-.23,.12);
+            shape('#ecffff9c',x(j),y(j),x(j+1),y(j+1),.4*x(j)+.48*x(j+1),.4*y(j)+.48*y(j+1));
+        }
+    }else{
+        const ring=(r,color,width)=>{
+            c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();
+        };
+        const steel=c.createLinearGradient(-1,-1,1,1);
+        for(const [k,col] of [[0,'#efe6c1'],[.3,'#616e89'],[.54,'#202437'],[.77,'#433e48'],[1,'#11131e']])steel.addColorStop(k,col);
+        ring(.66,'#0e1320',.52);ring(.8,steel,.22);ring(.61,'#c7a06e',.036);
+        for(let j=0;j<8;j++){
+            c.rotate(Math.PI/4);
+            shape(steel,-.11,-.99,.13,-.99,.22,-.67,.09,-.24,-.1,-.24,-.21,-.68);
+            shape('#090f22',-.07,-.86,.08,-.86,0,-.49);
+            c.fillStyle=j%3?'#c89f65':'#94e5fa';c.fillRect(-.058,-.88,.116,.07);
+        }
+        ring(.33,steel,.15);ring(.23,'#af8655',.05);
+        const light=c.createRadialGradient(0,0,0,0,0,.21);
+        light.addColorStop(0,'#f1ffea');light.addColorStop(.25,'#64c9db');light.addColorStop(1,'#0c2236');
+        c.fillStyle=light;c.beginPath();c.arc(0,0,.21,0,Math.PI*2);c.fill();
+    }
+    c.restore();
+}
 window.IcarusTerrain=class {
     constructor(g){
         this.g=g;this.weights=new Float32Array(rules.length);
@@ -81,8 +123,8 @@ window.IcarusTerrain=class {
         const busy=!!g.events?.kind;
         const clear=!busy&&!blend&&!g.boss&&g.formationActive&&g.formationTimeLeft>12;
         if(id===10){
-            if(!clear){this.gun=null;this.fire=Math.max(this.fire,3);return}
-            if(!this.gun&&(this.fire-=dt)<=0){
+            if(!clear){this.gun=null;this.fire=Math.max(this.fire,3)}
+            if(clear&&!this.gun&&(this.fire-=dt)<=0){
                 this.gun={x:[.26,.72,.47,.83][this.sequence++%4],age:0};
                 this.fire=9;
             }
@@ -100,9 +142,10 @@ window.IcarusTerrain=class {
                 if(gun.age>1.91)this.gun=null;
             }
         }
-        if(![3,12,15].includes(id))return;
+        const belt=[3,12,15].includes(id);
+        if(!belt&&!this.rocks.length)return;
         const dangerous=id===15;
-        if(!blend&&(!dangerous||clear)&&(this.spawn-=dt)<=0){
+        if(belt&&!blend&&(!dangerous||clear)&&(this.spawn-=dt)<=0){
             const i=this.sequence++,r=dangerous?15:id===12?13:21;
             const side=i%2?1:-1;
             const x=dangerous ? .16+.68*((i*.382+.29)%1):side<0?1.08:-.08;
@@ -113,6 +156,7 @@ window.IcarusTerrain=class {
         for(const a of this.rocks){
             a.age+=dt;
             a.alpha=1-blend;
+            if(a.corridor)continue;
             if(a.dangerous){
                 if(!clear){a.hp=0;continue}
                 if(a.age>1.1)a.y+=dt*.26;
@@ -121,7 +165,7 @@ window.IcarusTerrain=class {
                 }
             }else a.x+=a.side*dt*.14;
         }
-        this.rocks=this.rocks.filter(a=>a.hp>0&&a.age<10&&a.alpha>.15&&a.y<1.08);
+        this.rocks=this.rocks.filter(a=>a.hp>0&&(a.corridor||a.age<10)&&a.alpha>.15&&a.y<1.08);
     }
     // Segment collision also catches hypervelocity projectiles.
     block(b,x,y,hostile){
@@ -160,7 +204,10 @@ window.IcarusTerrain=class {
         const art=window.IcarusEvents;
         if(art?.terrainGun&&art.terrainRock){
             if(this.gun)art.terrainGun(c,g,this.gun);
-            for(const a of this.rocks)if(a.hp>0)art.terrainRock(c,g,a);
+            for(const a of this.rocks)if(a.hp>0){
+                if(a.corridor&&a.material!=='stone')drawCover(c,g,a);
+                else art.terrainRock(c,g,a);
+            }
             c.restore();return;
         }
         const lane=(x,color,size)=>{

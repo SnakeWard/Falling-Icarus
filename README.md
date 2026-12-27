@@ -252,3 +252,23 @@ Open Squadron in the hangar to recruit, deploy or recall up to two pilots. Solo 
 Deployed pilots gain one XP per second. Levels 2–5 unlock at 60, 150, 280 and 450 XP, improving cooldowns. Level three grants a role specialization. Paladin intercepts two breakable shots, Valkyrie pierces enemies, Cherub doubles emergency hull repairs, Ophanim expands its jamming field and Revenant increases blast radius. Wingmen are support units without independent collision or hull health. They do not occupy orb or relic slots.
 
 Black Box reports pilot service time and contributions. Attack pilots have separate weapon rows. Automated test sessions use temporary records. Run `node test-squadron.mjs` to check recruitment, combat roles, progression and mode isolation.
+
+### Level progression
+
+Each of the 18 environments has five landmarks. The flight moves through Approach, Incursion, Engagement, Escalation and Confrontation. A segmented indicator shows progress. The regular track sets the pace, with a one-minute fallback when its duration is unavailable. Campaign rounds 20 and 40 use wave progress and keep their special boss sequences. Their gauntlets skip timed route choices and optional objectives.
+
+On a timed flight, steer to one side before the countdown ends. The left route reduces enemy fire and has two pairs of obstacles. The right route adds enemy fire and a third pair, with 9 extra scrap for reaching the far side. Forever War awards score instead. Autopilot weighs route risk against hull condition, shields, the previous route and incoming threats. The position at the end of the countdown decides the path. Forever War still changes environments only during its pre-boss blend.
+
+Shoot the marked ships or fly into the green rescue pods before the objective timer ends. The seed determines which task appears. Missing it leaves the boss at its usual strength.
+
+| Optional objective | Effect on the next boss |
+| --- | --- |
+| Break relays | The main attack timer runs 10% slower. |
+| Sink tenders | One fewer replacement arm, or 15% less starting turret health on Mortal. |
+| Rescue scouts | 8% less hull health. |
+
+Rock, ice and armored debris block ordinary shots from both sides. Break them to open firing lanes. Passing close to an obstacle pushes the fighter sideways, except during a battlefield event or a marked battery attack. The large shadow before a boss arrives is a warning and takes no damage.
+
+Galactic War records prior sorties per system in the pilot's browser, separately for each solo campaign and shared season. Return flights show wrecks. Losses slightly accelerate enemy patrol fire, up to 5%, until a win. A completed objective reduces the number of targets needed on future visits by one. Liberated neighboring supply routes send allied patrols that slow enemy fire on approach. These effects stay local to that pilot. Territory, influence and siege credit still use the existing map rules.
+
+Run `node test-director.mjs` and `node test-galaxy-mastery.mjs` to check encounter timing, branching, cover, boss rewards and battlefield history.

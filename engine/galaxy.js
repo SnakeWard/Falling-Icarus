@@ -96,6 +96,23 @@ window.IcarusGalaxy=class {
     profile(slot){
         return this.read(slot)||this.profiles[slot];
     }
+    // Personal battlefield history follows the same lifetime as the pilot's
+    // training profile. Territory and shared victory credit stay server-owned.
+    battlefield(op){
+        const record=this.profile(op.slot);
+        const site=record?.cycle===op.cycle?record.fields?.[op.system.id]:null;
+        const count=n=>Number.isSafeInteger(n)&&n>=0?Math.min(n,9999):0;
+        return {sorties:count(site?.sorties),losses:count(site?.losses),breach:site?.breach===true};
+    }
+    history(board,system){
+        const site=this.battlefield({slot:trainingSlot(board.solo),cycle:cycleOf(board),system});
+        const list=[];
+        if(site.sorties)list.push(site.sorties+' prior '+(site.sorties===1?'sortie':'sorties'));
+        if(site.losses)list.push('Fortified patrols');
+        if(site.breach)list.push('Supply network damaged');
+        if(R.supply(board,system))list.push('Allied escort');
+        return list.join(' · ');
+    }
     masteryRows(board){
         const record=this.profile(trainingSlot(board.solo));
         if(record?.cycle!==cycleOf(board))return [];
@@ -140,7 +157,9 @@ window.IcarusGalaxy=class {
         for(const [key,m] of Object.entries(p.training)){
             if(m.xp>0)training[key]={xp:Math.max(m.xp,prior[key]?.xp||0),forge:prior[key]?.forge||m.forge};
         }
-        const record={cycle:op.cycle,training,loadout:op.loadout,economy:economy||current?.economy||op.economy};
+        const fields={...current?.fields};
+        if(op.fieldResult)fields[op.system.id]=op.fieldResult;
+        const record={cycle:op.cycle,training,loadout:op.loadout,economy:economy||current?.economy||op.economy,fields};
         this.profiles[op.slot]=record;
         this.save(op.slot,record);
         op.dirty=false;op.lastSave=this.g.elapsed;
@@ -314,11 +333,15 @@ window.IcarusGalaxy=class {
         const bank=this.currentBank(),earned=this.salvage();
         const kept=bank?(won?earned:Math.floor(earned/2)):0;
         op.receipt={earned,kept};
+        const prior=this.battlefield(op);
+        op.fieldResult={sorties:prior.sorties+1,losses:won?0:prior.losses+1,
+            breach:prior.breach||!!g.director?.task?.done};
         if(bank){
             bank.balance+=kept;
             g.scrap=bank.balance;
             op.economy=bank;
             this.flush(true,bank);
+            delete op.fieldResult;
         }
         return op.receipt;
     }

@@ -199,6 +199,11 @@ window.IcarusSquadron=class {
             a.stats.actions++;
         }
     }
+    static flyby(c,x,y,i,t){
+        c.save();c.translate(x,y);c.scale(.78,.78);
+        paint(c,pilots[i?0:2],t);
+        c.restore();
+    }
     draw(c){
         if(this.g.state!=='playing')return;
         for(const a of this.active){

@@ -472,6 +472,8 @@ function brief(){
     const award=R.reward(name,site);
     $('figures').textContent+=' · '+name+' victory +'+Math.min(award,goal-amount);
  }
+ const local=ctrl.history?.(board,systems[id]);
+ if(local&&ready&&!done)$('figures').textContent+=' · '+local;
  const limit=R.mastery(board);
  $('mastery-title').textContent='Weapon mastery  ·  Lv '+limit.cap+' cap  ›';
  $('bank').textContent=ctrl.balance(board).toLocaleString()+' scrap banked  ›';
