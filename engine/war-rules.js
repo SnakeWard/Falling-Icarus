@@ -31,6 +31,22 @@
     const held=(board,s)=>board.points[s.id]>=threshold(board,s);
     const supply=(board,s)=>s.parents.filter(id=>held(board,systems[id])).length;
     const open=(board,s)=>!held(board,s)&&(!s.parents.length||supply(board,s)>0);
+    // Capitals count toward the system total. Keep the last rank playable before victory.
+    const gates=[[0,0],[3,0],[6,0],[8,1],[10,1],[12,2],[15,2]]
+        .map(([total,capitals],i)=>({cap:3+i,total,capitals}));
+    function mastery(board){
+        const captured=systems.filter(s=>held(board,s));
+        const total=captured.length,capitals=captured.filter(s=>s.capital).length;
+        const next=gates.find(g=>total<g.total||capitals<g.capitals);
+        const cap=next?next.cap-1:gates.at(-1).cap;
+        const goals=[];
+        if(next){
+            const left=next.total-total,needed=next.capitals-capitals;
+            if(left>Math.max(0,needed))goals.push(left+' more system'+(left===1?'':'s'));
+            if(needed>0)goals.push(needed+' more capital'+(needed===1?'':'s'));
+        }
+        return {cap,total,capitals,next,hint:next?'Lv '+next.cap+' needs '+goals.join(', including '):'All mastery ranks unlocked'};
+    }
     const complete=board=>systems.every(s=>held(board,s));
     const valid=board=>board&&Array.isArray(board.points)&&board.points.length===systems.length&&
         board.points.every(n=>Number.isInteger(n)&&n>=0&&n<=500)&&Array.isArray(board.history);
@@ -70,6 +86,6 @@
         record(board,s.name+(held(board,s)?' liberated':' • +'+added+(s.capital?' siege damage':' influence')),now);
         return added;
     }
-    globalThis.IcarusWarRules={systems,missions,reward,weekly,threshold,supply,held,open,valid,fresh,advance,apply,complete,
+    globalThis.IcarusWarRules={systems,missions,reward,weekly,threshold,supply,held,open,gates,mastery,valid,fresh,advance,apply,complete,
         ends:board=>epoch+28*(board.season+1)*day};
 })();

@@ -60,6 +60,18 @@ aside{position:relative;overflow:auto;background:linear-gradient(165deg,#111e35,
 #chronicle p{color:#bfd1e6}
 #chronicle button{float:right}
 #chronicle #renew{float:none;margin-top:12px}
+#mastery-link{width:100%;padding:10px 0 0;text-align:left;color:var(--gold);font-size:13px}
+#mastery-link:hover{color:#ffefa5}
+#mastery-link span{display:block;font-size:12px;color:#b9cfe6}
+#ranks{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:12px 0 8px}
+#ranks span{border-top:3px solid #3d4967;color:#a1aec7;text-align:center;padding:4px 0;font-size:12px}
+#ranks .available{border-color:#81e7d8;color:#a6f6ea}
+#ranks .current{border-color:var(--gold);color:var(--gold);background:#ffd37d12}
+#chronicle #mastery-text{font-size:13px;color:#cbdbe8;margin-bottom:8px}
+#mastery-items li{display:grid;grid-template-columns:1fr auto;column-gap:8px;align-items:center}
+#mastery-items b{color:var(--gold);font-size:12px}
+#mastery-items span{font-size:12px;color:#98adc4}
+#mastery-items progress{width:100%;height:7px;accent-color:#76e0d4}
 #ribbons{color:#ffe0a1}
 @media(prefers-reduced-motion:reduce){#plot .station{animation:none}}
 @media(max-width:850px){#root{height:auto}header .status{font-size:11px;padding:7px}#back{left:10px}#mapHint{display:none}#hero{height:124px}#network{display:none}
@@ -92,14 +104,17 @@ aside{position:relative;overflow:auto;background:linear-gradient(165deg,#111e35,
 <div id="hero"><canvas id="orb" width="800" height="470"></canvas><div class="loc" id="coord"></div><div id="faction" class="row micro"></div><h2 id="system"></h2></div>
 <div id="details">
 <p id="brief"></p>
-<div id="campaign"><div class="row"><span id="state" class="micro"></span><div class="spacer"></div><span id="progress"></span></div><div id="track"><div id="fill"></div></div><div id="figures"></div></div>
+<div id="campaign"><div class="row"><span id="state" class="micro"></span><div class="spacer"></div><span id="progress"></span></div><div id="track"><div id="fill"></div></div><div id="figures"></div>
+<button type="button" id="mastery-link" aria-haspopup="dialog"><b id="mastery-title"></b><span id="mastery-next"></span></button></div>
 <dl><dt>Battlefield</dt><dd id="scene"></dd><dt>Enemy command</dt><dd id="boss"></dd></dl>
 <div id="routeLabel" class="micro">Jump routes</div><div id="paths"></div>
 </div>
 <div id="commit"><button id="action"></button><div id="note"></div></div>
 </aside>
 </main>
-<dialog id="chronicle"><button class="status" id="dismiss">Close</button><h3>War chronicle</h3><p id="summary"></p><h3>Service medals</h3><p id="ribbons"></p><h3>Recent dispatches</h3><ul id="history"></ul><button class="status" id="renew" hidden>Start another solo campaign</button></dialog></div>`;
+<dialog id="chronicle"><button class="status" id="dismiss">Close</button><h3>War chronicle</h3><p id="summary"></p><h3>Weapon mastery</h3>
+<div id="ranks"></div><p id="mastery-text"></p><ul id="mastery-items"></ul>
+<h3>Service medals</h3><p id="ribbons"></p><h3>Recent dispatches</h3><ul id="history"></ul><button class="status" id="renew" hidden>Restart solo map and reset mastery</button></dialog></div>`;
 let board,built=false,preloadId=0;
 const $=id=>root.getElementById(id),TAU=Math.PI*2,cos=Math.cos,sin=Math.sin;
 let seed=723;const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -447,6 +462,9 @@ function brief(){
     const award=R.reward(name,site);
     $('figures').textContent+=' · '+name+' victory +'+Math.min(award,goal-amount);
  }
+ const limit=R.mastery(board);
+ $('mastery-title').textContent='Weapon mastery  ·  Lv '+limit.cap+' cap  ›';
+ $('mastery-next').textContent=limit.hint;
  $('scene').textContent=s.sky;
  const rule=document.createElement('span');rule.textContent=s.rule;$('scene').append(rule);
  $('boss').innerHTML=s.boss+'<span>'+(done?'Garrison defeated':cap?['Two supply lines · Full escort','One supply line · Reduced escort','Supply cut · No reinforcements'][opened.length]:['Solar Synod · Fast attack runs','Iron Sepulchre · Armored heavy ships','Veil Choir · Alternating volleys'][s.h])+'</span>';
@@ -525,10 +543,38 @@ function sync(current,select,keep=false){
 }
 $('back').onclick=()=>{detail--;showDetail();if(!detail)fit(true)};
 $('leave').onclick=()=>ctrl.close();
+function masteryLog(){
+ const limit=R.mastery(board);
+ const ranks=$('ranks');ranks.replaceChildren();
+ for(const gate of R.gates){
+    const item=document.createElement('span');
+    item.textContent='Lv '+gate.cap;
+    item.title=gate.total+' systems · '+gate.capitals+' capitals';
+    item.className=gate.cap===limit.cap?'current':gate.cap<limit.cap?'available':'';
+    ranks.appendChild(item);
+ }
+ const duration=board.solo?'until you restart this solo campaign':'until the season ends';
+ $('mastery-text').textContent=limit.total+' / 18 systems · '+limit.capitals+' / 3 capitals. '+limit.hint+
+    '. Keep XP and Forge paths even after defeat. '+(ctrl.store?'Saved in this browser '+duration:'Session only. Browser storage unavailable')+'.';
+ const progress=$('mastery-items');progress.replaceChildren();
+ for(const m of ctrl.masteryRows(board)){
+    const li=document.createElement('li'),name=document.createElement('div'),rank=document.createElement('b');
+    const bar=document.createElement('progress'),xp=document.createElement('span');
+    name.textContent=m.name+(m.path?' · '+m.path:'');
+    rank.textContent='Lv '+m.level;
+    xp.textContent=m.remaining?m.remaining.toLocaleString()+' XP to next':'At cap';
+    bar.title=Math.floor(m.xp).toLocaleString()+' total XP';
+    bar.value=m.progress;bar.setAttribute('aria-label',m.name+' • '+bar.title);
+    li.append(name,rank,bar,xp);progress.append(li);
+ }
+ if(!progress.children.length)progress.textContent='Fire at enemies to train your ship and orb weapons.';
+}
+$('mastery-link').onclick=()=>{journal();$('ranks').scrollIntoView({block:'nearest'})};
 function journal(){
  const d=$('chronicle'),fmt=ms=>new Date(ms).toLocaleDateString(undefined,{month:'short',day:'numeric'});
  $('summary').textContent=board.solo?'Solo map • Each victory secures a system. This campaign is separate from the hosted war.':
     'Season '+board.season+' ends '+fmt(R.ends(board))+'. '+names[R.weekly(Date.now())]+' is on the offensive. At midnight UTC, the most advanced unliberated front in its territory loses up to 20 progress. Captured systems stay secure this season.';
+ masteryLog();
  const earned=ctrl.medals();
  $('ribbons').replaceChildren();
  for(const [name,how] of [['First Light','Win a sortie'],['Starbreaker','Defeat a capital flagship'],['Trinity','Win on all three fronts']]){

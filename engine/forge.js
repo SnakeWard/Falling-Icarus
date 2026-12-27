@@ -104,6 +104,8 @@
             if(!g.player||!['playing','hangar','paused'].includes(g.state)||g.bossDeath||this.panel.open)return;
             g.resetControlInput();
             this.render();
+            document.getElementById('forge-duration').textContent=g.operation
+                ?(g.operation.solo?'this solo campaign':'this Galactic War season'):'this run';
             this.panel.showModal();
         }
         render(){
@@ -131,6 +133,7 @@
                     btn.onclick=()=>{
                         if(!ready||m.forge||this.g.player.training[key]!==m)return;
                         m.forge=id;
+                        if(this.g.operation)this.g.galaxy.flush(true);
                         this.g.sound.playPowerup(true);
                         this.refresh();this.render();
                         this.panel.querySelector('[data-close]').focus({preventScroll:true});

@@ -1183,7 +1183,7 @@
             <header><small>✦ &nbsp; WEAPON MASTERY</small>
                 <button data-close type="button">RETURN</button>
                 <h2 id="forge-heading">Celestial Forge</h2>
-                <p>Choose one path at level 3. Choices last for this run. Ship and orb paths are separate.</p>
+                <p>Choose one path at level 3. Choices last for <span id="forge-duration">this run</span>. Ship and orb paths are separate.</p>
             </header>
             <div data-list></div>
         </dialog>
@@ -4574,6 +4574,7 @@
                     btn.addEventListener('click',()=>{
                         this.dom.screenGameOver.classList.add('hidden');
                         this.dom.screenPause.classList.add('hidden');
+                        this.galaxy?.flush();
                         this.operation=null;
                         this.state='title';
                         this.war?.next?.worker?.terminate();
@@ -4772,6 +4773,7 @@
                 // Pause / Resume
                 this.dom.btnPause.addEventListener('click', () => {
                     if (this.state === 'playing') {
+                        this.galaxy?.flush();
                         this.state = 'paused';
                         this.dom.screenPause.classList.remove('hidden');
                         this.syncManualControls();
@@ -5017,6 +5019,7 @@
 
             startNewRun(operation=null) {
                 if(this.modeSelect.value==='galaxy'&&!operation){this.galaxy.open();return}
+                this.galaxy?.flush();
                 this.operation=operation;
                 document.getElementById('open-galaxy').hidden=!operation;
                 document.querySelector('[data-final]').hidden=!!operation;
@@ -5335,6 +5338,7 @@
             }
 
             masteryCap() {
+                if(this.operation)return this.operation.limit.cap;
                 return this.war?Infinity:trainingTier(this.round).cap;
             }
 
@@ -5367,7 +5371,9 @@
                 const copies=orb?this.player.orbs.filter(o=>o.weaponId===cfg.id).length:1;
                 const earned=(this.war?24:10)*nextVolley(cfg,m.level,0,orb)/(rate*Math.max(1,copies));
                 m.xp=Math.min(rankXP(cap),m.xp+earned);
-                if(m.xp<rankXP(m.level+1))return;
+                const promoted=m.xp>=rankXP(m.level+1);
+                if(this.operation)this.galaxy.train(promoted);
+                if(!promoted)return;
                 this.syncTraining();
                 const perk=rankPerk(cfg.id,m.level);
                 this.addFloatingText(this.player.x,this.player.y-(orb?82:54),
@@ -5376,9 +5382,10 @@
             }
 
             trainingProgress({level,xp}){
-                const {cap,through}=trainingTier(this.round);
-                if(this.operation&&level>=cap)return {pct:100,label:'MAX • Sortie limit'};
-                if(!this.war&&level>=cap)return {pct:100,label:'MAX • Clear round '+through+' to resume XP'};
+                if(level>=this.masteryCap()){
+                    if(this.operation)return {pct:100,label:this.operation.limit.next?'CAPPED • See war log':'MAX • Galactic War'};
+                    return {pct:100,label:'MAX • Clear round '+trainingTier(this.round).through+' to resume XP'};
+                }
                 const floor=rankXP(level),cost=rankXP(level+1)-floor;
                 return {pct:100*(xp-floor)/cost,label:Math.floor(xp-floor)+' / '+cost+' XP'};
             }
@@ -5400,14 +5407,27 @@
             trainingHelp(body,orb=false) {
                 const help=document.createElement('div');
                 help.className='p-2 rounded-xl bg-slate-900 border border-slate-700 text-[11px] text-slate-300';
-                const {cap,through}=trainingTier(this.round);
-                const next=trainingTier(through+1).cap;
-                const range=next===cap+1?'level '+next:'levels '+(cap+1)+'–'+next;
-                const status=this.operation?'GALACTIC WAR • MAX LV '+cap+'</b><br>Each sortie starts with fresh weapons and three orbs.':this.war?'FOREVER WAR • COMBAT XP</b><br>Only equipped weapons earn XP. Tap XP capsules to accelerate training.':'WEAPON XP • MAX LV '+cap+'</b><br>Clear round '+through+' to unlock '+range+
-                    '. XP pauses at the cap. '+(this.round>20?'Evolve opens one rank every four rounds.':'');
-                help.innerHTML='<b style="color:#ffe199">'+status+'<br>'+
-                    (orb?'Orbs train separately. Matching orbs share XP at the rate of one.':
-                    'Fire in combat to train. Swapping weapons preserves XP for this run.');
+                const limit=this.operation?.limit;
+                let heading,details;
+                if(limit){
+                    heading='GALACTIC WAR • MAX LV '+limit.cap;
+                    details=limit.hint+(limit.next?'. XP pauses at the cap.':'.');
+                }else if(this.war){
+                    heading='FOREVER WAR • COMBAT XP';
+                    details='Only equipped weapons earn XP. Tap XP capsules to accelerate training.';
+                }else{
+                    const {cap,through}=trainingTier(this.round);
+                    const next=trainingTier(through+1).cap;
+                    const range=next===cap+1?'level '+next:'levels '+(cap+1)+'–'+next;
+                    heading='WEAPON XP • MAX LV '+cap;
+                    details='Clear round '+through+' to unlock '+range+'. XP pauses at the cap. '+
+                        (this.round>20?'Evolve opens one rank every four rounds.':'');
+                }
+                const duration=limit?(this.operation.solo?'solo campaign':'season'):'run';
+                const note=orb?'Orbs train separately. Matching orbs share XP at the rate of one.':
+                    limit?'XP and Forge paths last for this '+duration+(this.galaxy.store?' on this browser.':' in this session only.'):
+                    'Fire in combat to train. Swapping weapons preserves XP for this run.';
+                help.innerHTML='<b style="color:#ffe199">'+heading+'</b><br>'+details+'<br>'+note;
                 if(this.player.trainingNews?.length) {
                     const news=document.createElement('div');
                     news.style.color='#6ee7b7';
@@ -8522,6 +8542,7 @@
             beginPlayerDeath(){
                 this.events?.cancel();
                 if(this.state!=='playing')return;
+                this.galaxy?.flush();
                 if(this.boss?.hp>0&&!this.bossDeath&&!this.boss.entering)this.promotion=this.command?.finish(this.boss,false);
                 const p=this.player;
                 p.hp=0;
@@ -8730,6 +8751,7 @@
                 this.syncManualControls();
                 this.squadron?.save();
                 this.logbook?.finish();
+                this.galaxy?.flush();
                 if(!this.operation)this.hall.finish(this);
                 this.dom.goScore.textContent = this.score.toLocaleString();
                 this.dom.goRound.textContent = this.operation?this.operation.system.name:this.war?flightTime(this.war.time):this.round;
