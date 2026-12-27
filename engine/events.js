@@ -1,12 +1,12 @@
 // Independent encounter deck. All paths are in viewport coordinates so resizing is safe.
 (() => {
 const deck = {
-    flare: ['Solar flare', 'Target prediction weakened', '#ffb264'],
+    flare: ['Solar flare', 'Dodge plasma • Weapons & shields at risk', '#ffb264'],
     hulk: ['Silent cathedral', 'Shelter behind the wreck from breakable shots', '#98d4ff'],
     meteor: ['Meteor shower', 'Avoid the amber tracks', '#ffae60'],
     rescue: ['Distress beacon', 'Hold near the pod to repair and score', '#76ffcf'],
     rivals: ['Rogue squadron', 'Raiders are engaging the formation', '#70eee0'],
-    gravity: ['Stellar collapse', 'Counter the lateral pull', '#bea1ff'],
+    gravity: ['Stellar collapse', 'Thrust away from the singularity', '#bea1ff'],
     platform: ['Ancient battery', 'Leave the marked firing lanes', '#ff819e']
 };
 const tau=Math.PI*2, clamp=x=>Math.max(0,Math.min(1,x));
@@ -62,13 +62,18 @@ function spark(c,x,y,u,v,w,color){
     line(c,x,y,u,v,ramp(c,x,y,u,v,color+'00',color+'99','#fff4cf'),w);
 }
 
+const transit=2.42,jamDuration=1.3;
+const advanceFront=u=>u*(.65+.35*u);
+function solarGeometry(w,h){
+    const diameter=Math.min(560,Math.max(310,w*.95),h*1.72);
+    return {scale:diameter/960,limb:Math.min(diameter*.235,h*.188)};
+}
 // Field lines share moving footpoints. Plasma rises along separate strands,
 // spreads near the apex, then drains toward the other end of the loop.
 function flare(c,e,w,h,p){
     const fade=clamp((e.t+2)*.72)*clamp(7-e.t);
     if(!fade)return;
-    const diameter=Math.min(560,Math.max(310,w*.95),h*1.72);
-    const scale=diameter/960,limb=Math.min(diameter*.235,h*.188);
+    const {scale,limb}=solarGeometry(w,h);
     const burst=Math.exp(-((p-.82)**2)*1.9)+.67*Math.exp(-((p-4.05)**2)*1.12);
     c.translate(w*e.anchor,limb);
     c.scale(scale*e.side,scale);
@@ -113,7 +118,7 @@ function flare(c,e,w,h,p){
     }
     c.globalAlpha=fade*(.55+.38*burst);
     bloom(c,-68,-9,150+burst*124,'#ff6225');glint(c,-68,-9,230+burst*162,'#ffb24b');
-    // The wind is transparent at the player altitude and never acts as a damage lane.
+    // Diffuse wind is harmless. Only the bright advancing fronts interrupt systems.
     const depth=h*.72/scale;
     for(let i=0;i<92;i++){
         const f=frac(p*(.2+jitter(i)*.19)+jitter(i+93));
@@ -125,13 +130,132 @@ function flare(c,e,w,h,p){
     }
 }
 
+// The diffuse tail has no collision. The bright bowed front is the live shell.
+function ejection(c,e,a,phase,reduced){
+    const age=e.t-a.at;
+    if(age< -1.65||age>=transit)return;
+    const u=clamp(age/transit),f=advanceFront(u);
+    const {x,y,r,sag,band}=e.front(a,f);
+    const end=e.front(a,1),spin=a.sign*e.side;
+    const alpha=clamp((age+1.65)*3);
+    c.save();
+    // Flanks of the expanding bow trace straight lines to the exit.
+    c.globalAlpha=alpha*clamp((1-u)*5);
+    c.beginPath();c.moveTo(x-r,y-sag);c.lineTo(x+r,y-sag);
+    c.lineTo(end.x+end.r,end.y-end.sag);c.lineTo(end.x-end.r,end.y-end.sag);
+    c.closePath();c.fillStyle='#ff89320c';c.fill();
+    c.setLineDash([4,9]);c.lineDashOffset=-phase*23;
+    for(const s of [-1,1]){
+        line(c,x+s*r,y-sag,end.x+s*end.r,end.y-end.sag,'#100c19aa',2.6);
+        line(c,x+s*r,y-sag,end.x+s*end.r,end.y-end.sag,age<0?'#ffda97d9':'#ffb058ad',1);
+    }
+    c.setLineDash([]);
+    if(age<0){
+        c.globalCompositeOperation='lighter';
+        bloom(c,x,y,42+46*clamp(1+age),'#ff6c13');
+        glint(c,x,y,80,'#ffc261');
+        c.restore();return;
+    }
+    c.translate(x,y);
+    const tail=Math.min(166,r*1.85)*(reduced?.78:1);
+    const bow=t=>-sag*t*t;
+    const seed=a.sign*43;
+    c.lineJoin=c.lineCap='round';
+    const rim=()=>{
+        c.beginPath();c.moveTo(-r,-sag);
+        c.quadraticCurveTo(0,sag,r,-sag);
+    };
+    // Cooler, translucent interior behind the hotter compressed leading plasma.
+    rim();c.lineTo(r,-tail);c.lineTo(-r,-tail);c.closePath();
+    c.fillStyle=ramp(c,0,0,0,-tail,'#ff983473','#f3321525','#80245300');
+    c.fill();
+    c.globalCompositeOperation='lighter';
+    for(let i=0;i<24;i++){
+        const t=2*jitter(i+6)-1,travel=frac(.28*phase+jitter(i+47));
+        const z=(1-travel)*tail*(.4+.6*jitter(i+62));
+        const px=t*r*(.56+.46*travel)+spin*.14*z;
+        c.globalAlpha=.23*travel;
+        cloud(c,px,bow(t)-z,band*(1+jitter(i+8)*2),t+phase*.38,.76);
+    }
+    // Lift fragments of the parent star's flux tubes off the limb, with the
+    // knots on the advancing edge and the cooler arches trailing behind.
+    if(ready())for(let i=0;i<7;i++){
+        const center=(i-3)*.226,roll=phase*2.9+seed+i*5.4;
+        const span=r*(.24+.12*jitter(i+19)),height=tail*(.26+.49*jitter(i+14)+.1*sin(roll));
+        c.save();c.translate(center*r,bow(center));
+        c.transform(span/110,-.92*center*span/110,(r*.18*cos(roll)+center*r*.23)/166,-height/166,0,0);
+        c.globalAlpha=.47+.2*cos(roll);
+        c.drawImage(atlas,i%2*480,1024+Math.floor(i%4/2)*304,480,304,-240,-54,480,304);
+        c.restore();
+    }
+    // Magnetic loops stretch out of the trailing cavity and fold into the rim.
+    for(let i=0;i<42;i++){
+        const t=jitter(seed+i)*1.84-.92,wave=sin(phase*2.7+i*4);
+        const b=Math.max(-1,Math.min(1,t+spin*(.16+.24*jitter(27+i))));
+        const depth=tail*(.12+.77*jitter(i+37))*(.89+.1*wave);
+        c.globalAlpha=.04+.08*jitter(i+11);
+        c.lineWidth=.44+1.55*jitter(i+61);
+        c.strokeStyle=i%4?'#ff6324':'#ffcb55';
+        c.beginPath();c.moveTo(r*t,bow(t));
+        c.bezierCurveTo(r*(t+.12*wave),bow(t)-depth,r*(b+.19*spin),bow(b)-depth,r*b,bow(b));c.stroke();
+    }
+    c.globalAlpha=1;
+    // Overlapping soft glows avoid solid outlines against dark space.
+    for(let i=0;i<=34;i++){
+        const t=i/17-1;
+        c.globalAlpha=.4+.21*sin(i*3.2+phase*4);
+        glow(c,r*t,bow(t),band*(2.3+.94*jitter(i)),'#ff430465');
+    }
+    c.globalAlpha=1;
+    // Sheared, luminous strands ride the advancing contact surface.
+    for(let j=0;j<14;j++){
+        const offset=(jitter(j+5)-.5)*1.44;
+        c.beginPath();
+        for(let i=0;i<=42;i++){
+            const t=i/21-1;
+            const n=.12*sin(t*18+phase*3+j)+.09*sin(t*43-phase*6+j*.45)+.15*jitter(j*93+i);
+            c.lineTo(t*r,bow(t)+band*(n+offset));
+        }
+        c.lineWidth=j%3?.72:1.38;
+        c.strokeStyle=j%4?'#ff7927a0':'#fff3a9cf';c.stroke();
+    }
+    for(let i=0;i<48;i++){
+        const t=2*jitter(i+seed+16)-1,age=frac(jitter(i+200)+phase*(.62+.51*jitter(i+36)));
+        const depth=age*age*(band+tail*.57);
+        const px=t*r+(spin*.32-t*.45)*depth,py=bow(t)-depth;
+        c.globalAlpha=(1-age)*.88;
+        line(c,px,py,px+.9*t,py+1+age*6,'#ffd688',.7+jitter(i)*1.15);
+        if(i%6===0)bloom(c,t*r,bow(t),band*1.9,'#ffb435');
+    }
+    c.restore();
+}
+function staticArcs(c,u,r,time,reduced){
+    if(!u||u.dead||!(u.solarJam>0))return;
+    const f=u.solarJam/jamDuration,phase=reduced?0:time;
+    c.save();c.translate(u.x,u.y);
+    c.globalCompositeOperation='lighter';c.globalAlpha=clamp(f*4)*.92;
+    for(let j=0;j<3;j++){
+        const base=phase*2.4+j*tau/3;
+        for(let i=0;i<=9;i++){
+            const a=base+i*.14,d=r*(.84+.26*jitter(i+11*j+Math.floor(phase*14)*37));
+            if(i===0){c.beginPath();c.moveTo(d*cos(a),d*sin(a))}
+            else c.lineTo(d*cos(a),d*sin(a));
+        }
+        c.strokeStyle='#ff62085e';c.lineWidth=3.7;c.stroke();
+        c.strokeStyle=j===1?'#99eaff':'#ffcf79';c.lineWidth=1.1;c.stroke();
+        bloom(c,r*cos(base),r*sin(base),5,'#ff7823');
+    }
+    c.restore();
+}
+
 // Sample the sky only, before projectiles or hazards are painted. Radial
 // magnification folds the moving star field around the photon ring.
 let lens;
+const collapseHeight=.32;
 function collapse(c,e,w,h,p){
     const fade=clamp((e.t+2)*.82)*clamp(7-e.t);
     if(!fade)return;
-    const strength=sin(PI*clamp(p/7)),x=w*e.anchor,y=h*.32;
+    const strength=sin(PI*clamp(p/7)),x=w*e.anchor,y=h*collapseHeight;
     const r=Math.min(w*.093,h*.087,51)*(.84+.24*strength);
     const area=r*2.45,px=c.canvas.width/w,py=c.canvas.height/h;
     if(!e.g.sky?.reduced&&fade>0){
@@ -506,11 +630,102 @@ function raiders(c,e,w,h,p,col){
     }
 }
 
+// Cache the soft parts of the wake. Local +X always points along the force.
+// Each filament narrows into the rotating flow rather than following ship velocity.
+const wakes=[];
+function gravityWake(index){
+    const a=document.createElement('canvas');
+    a.width=432;a.height=216;
+    const c=a.getContext('2d');
+    c.scale(3,3);c.translate(32,36);
+    c.globalCompositeOperation='lighter';
+    glow(c,5,0,31,'#7851ed70');
+    const noise=i=>jitter(i+index*191);
+    const bend=15+noise(20)*11;
+    // There is one bright, stretched prominence, with finer threads peeling off
+    // all along the leading edge. Fade it before it can look like a shot.
+    for(let j=0;j<4;j++){
+        const side=j%2?1:-1;
+        const root=side*(j<2?11+noise(j+41)*3:noise(j+11)*7);
+        const mid=root*(1+noise(j+8)*.52);
+        const len=j===index%2?106:50+noise(j+32)*40;
+        const end=(len/106)**2*bend;
+        const x0=j>1?9:-11;
+        const strand=(d,v)=>{
+            c.beginPath();c.moveTo(x0,root*.55);
+            c.bezierCurveTo(8,mid*1.34+d,24,mid*.82+d,len*.43,root*.8+v);
+            c.bezierCurveTo(len*.66,root*.58+v,len*.84,root*.25+end*.36+d,len,end+d*1.2);
+        };
+        c.strokeStyle=ramp(c,x0,0,len,0,'#593dea00','#68bbff','#9860ec','#8051ec00');
+        for(const [width,opacity] of [[16,.09],[8,.16],[3,.19]]){
+            c.globalAlpha=opacity*(j<2?1:.74);
+            c.lineWidth=width;strand(0,0);c.stroke();
+        }
+        c.strokeStyle=ramp(c,x0,0,len,0,'#6ea6ff00','#cdfaff','#a99bff','#9f68fd00');
+        for(let i=0;i<10;i++){
+            const k=i+20*j;
+            c.globalAlpha=i===0?.7:.10+.22*noise(k+66);
+            c.lineWidth=i===0?.85:.21+.6*noise(k+29);
+            strand((noise(k+3)-.5)*11,(noise(k+83)-.5)*7);c.stroke();
+        }
+        if(j<2){
+            c.globalAlpha=.82;
+            bloom(c,8,mid,9,'#729fff');
+            glint(c,8,mid,13,'#cee6ff');
+        }
+    }
+    return a;
+}
+function drawTide(c,u,field,phase,reduced,focus=false){
+    const v=u.tidal;
+    if(!v||v.speed<1||u.dead||u.retreating||u.y<0)return;
+    const power=clamp(v.speed/95),r=focus?22:Math.max(8,u.radius||11);
+    const radius=Math.min(31,r);
+    const seed=u.slot?.index??u.side??u.guard?.x??r;
+    const pulse=reduced?0:sin(phase*4+seed);
+    const intensity=clamp(Math.sqrt(power)*(focus?1.36:.87));
+    const distance=Math.hypot(field.x-u.x,field.y-u.y);
+    const length=Math.min(Math.max(0,distance-r)*.9,
+        ((focus?70:23)+radius*(.64+2.24*power+.22*pulse))*(.86+.28*jitter(seed)));
+    if(length<2)return;
+    c.save();
+    c.translate(u.x,u.y);c.rotate(Math.atan2(v.vy,v.vx));
+    if(r>radius)c.translate(r-radius,0);
+    if(field.spin<0)c.scale(1,-1);
+    c.globalAlpha=intensity*(reduced?.7:1);
+    const span=radius/16,tail=length*(reduced?.62:1);
+    const index=Math.abs(Math.floor(seed))%5;
+    const wake=wakes[index]??=gravityWake(index);
+    // Keep the leading edge fixed. Stretch the tail in proportion to local strain.
+    c.drawImage(wake,0,0,144,216,-32*span,-36*span,48*span,72*span);
+    c.transform(1,.045*pulse,0,1,0,-.045*pulse*radius);
+    c.drawImage(wake,144,0,288,216,16*span,-36*span,tail,72*span);
+    if(!reduced){
+        // Accelerating grains show the pull even when thrust holds a ship still.
+        const count=focus?26:7;
+        for(let i=0;i<count;i++){
+            const a=frac(phase*(.55+.4*jitter(i+26))+seed*.41+i*.618);
+            const t=a*(.45+.55*a),side=i%2?-1:1;
+            const x=radius+t*tail;
+            const root=side*(.25+1.12*jitter(i+9))*radius;
+            const y=root*(1-t)+radius*t*t;
+            const len=(.023+.074*t)*tail;
+            c.globalAlpha=intensity*(.46+.54*jitter(i+4))*sin(a*PI);
+            line(c,x-len,y-(2*radius*t-root)*len/tail,x,y,i%3?'#a9d9ff':'#fffaff',focus?1.25:.88);
+        }
+    }
+    c.restore();
+}
+
 window.IcarusEvents=class Battlefield {
     constructor(game,random){
-        this.g=game;this.rng=random;this.bag=[];this.cancel();
+        this.g=game;this.rng=random;this.bag=[];this.jammed=new Set();this.cancel();
     }
-    cancel(){this.kind=null;this.remaining=0;this.paths=[];this.duels=[]}
+    cancel(){
+        for(const u of this.jammed)u.solarJam=0;
+        this.jammed.clear();this.ejections=[];
+        this.field=null;this.kind=null;this.remaining=0;this.paths=[];this.duels=[];
+    }
     plan(seconds){
         this.cancel();
         this.tier=this.g.difficulty.rows-3;
@@ -533,6 +748,10 @@ window.IcarusEvents=class Battlefield {
         this.raiders=kind==='rivals'&&this.g.house?window.IcarusFactions?.rival(this.g.house,this.side):null;
         this.anchor=.22+.56*this.rng();this.progress=0;this.saved=false;
         this.paths=[];this.duels=[];
+        this.ejections=kind==='flare'?[
+            {at:.82,foot:-68,sign:-1,hit:new Set()},
+            {at:4.05,foot:156,sign:1,hit:new Set()}
+        ]:[];
         const count=kind==='meteor'?5+this.tier:kind==='platform'?3:0;
         for(let i=0;i<count;i++){
             const x=(.12+.76*((i*.382+this.anchor)%1));
@@ -548,8 +767,75 @@ window.IcarusEvents=class Battlefield {
         e.chillTimer=Math.max(e.chillTimer||0,.85);
         this.g.spawnBurst(e.x,e.y,'#ffc890',5);
     }
+    // The active front is a growing bow. Warning rails, collisions and AI use
+    // the same screen-relative trajectory, independent of the pilot's position.
+    front(a,f){
+        const {width:w,height:h}=this.g;
+        const {scale,limb}=solarGeometry(w,h);
+        const x0=w*this.anchor+this.side*a.foot*scale;
+        const y0=limb+(Math.sqrt(475**2-a.foot**2)-475)*scale;
+        const edge=w*(.5+this.side*a.sign*.18+(this.anchor-.5)*.46);
+        const reach=Math.min(129,w*(.155+.015*this.tier));
+        const r=24*scale+(reach-24*scale)*f;
+        return {x:x0+(edge-x0)*f,y:y0+(h+reach*.46+32-y0)*f,r,sag:r*.46,band:6+f*6};
+    }
+    flareLane(x){
+        const p=this.g.player;
+        let bias=0;
+        for(const a of this.ejections){
+            if(a.hit.has(p))continue;
+            const age=this.t-a.at;
+            if(age>transit)continue;
+            const start=this.front(a,0),end=this.front(a,1);
+            const f=clamp((p.y-start.y)/(end.y-start.y));
+            const time=transit*(Math.sqrt(.65**2+1.4*f)-.65)/.7-age;
+            if(time>1.3||time<-.45)continue;
+            const front=this.front(a,f);
+            const gap=front.r+front.band+(p.radius||17)+14-Math.abs(x-front.x);
+            bias-=Math.max(0,gap)*6*clamp((1.3-time)*2);
+        }
+        return bias;
+    }
+    disrupt(a,u,x,y){
+        const g=this.g;
+        a.hit.add(u);
+        u.solarJam=jamDuration;
+        this.jammed.add(u);
+        if(u.charging)u.charging=0; // A lancer must telegraph a new line after recovery.
+        g.spawnBurst(x,y,'#ffa549',u===g.player?12:5);
+        if(u===g.player){
+            g.hudTimer=0;
+            g.sound.playHit?.(true);
+        }
+    }
+    eject(last){
+        const g=this.g,p=g.player;
+        for(const a of this.ejections){
+            if(this.t<a.at||last>a.at+transit)continue;
+            const begin=clamp((last-a.at)/transit),end=clamp((this.t-a.at)/transit);
+            // Substep the leading shell so even low frame rates don't skip ships.
+            const steps=Math.max(1,Math.ceil((end-begin)*g.height/6));
+            for(let j=0;j<=steps;j++){
+                const front=this.front(a,advanceFront(begin+(end-begin)*j/steps));
+                const touch=(u,x=u.x,y=u.y,r=u.radius||11)=>{
+                    if(a.hit.has(u)||u.dead||u.retreating)return;
+                    const dx=x-front.x,k=Math.max(-1,Math.min(1,dx/front.r));
+                    const dy=y-front.y+front.sag*k*k;
+                    if(Math.hypot(dx-k*front.r,dy)<=r+front.band)this.disrupt(a,u,x,y);
+                };
+                touch(p);
+                for(const e of g.enemies)touch(e);
+                for(const wing of g.squadron?.active||[])touch(wing);
+                for(let i=0;i<p.orbs?.length;i++){
+                    const angle=p.orbAngle+tau*i/p.orbs.length;
+                    touch(p.orbs[i],p.x+36*cos(angle),p.y+20*sin(angle),6);
+                }
+            }
+        }
+    }
     lane(x){
         if(!this.kind)return 0;
+        if(this.kind==='flare')return this.flareLane(x);
         if(this.kind==='rescue'&&!this.saved)return 100-Math.abs(this.pod[0]-x)*.6;
         let score=0;
         for(const a of this.paths){
@@ -560,10 +846,85 @@ window.IcarusEvents=class Battlefield {
         }
         return score;
     }
+    // A foreground collapse takes over smoothly from the more distant Event Horizon.
+    // Sample before steering so thrust and gravity compete in the same simulation step.
     update(dt){
+        for(const u of this.jammed){
+            u.solarJam=Math.max(0,u.solarJam-dt);
+            if(!u.solarJam||u.dead){
+                if(u===this.g.player)this.g.hudTimer=0;
+                this.jammed.delete(u);
+            }
+        }
+        this.advance(dt);
+        const g=this.g,p=g.player;
+        if(g.state!=='playing')return;
+        const next=g.war?.next,progress=next?clamp(g.war.blend||0):0;
+        const blend=progress*progress*(3-2*progress);
+        const disk=g.sky?.theme===1?g.sky:next?.theme===1?next:null;
+        const weight=disk?.images?.length?(disk===next?blend:1-blend):0;
+        const pulse=this.kind==='gravity'&&this.t>0?sin(PI*this.t/7):0;
+        if(!pulse&&!weight){this.field=null;return}
+        const tier=this.tier??g.difficulty.rows-3;
+        const horizon=weight?disk.horizon(g.width,g.height):null;
+        const far=weight*(1-pulse)*(26+4*tier)*(1+.16*sin((disk?.time||0)*1.13));
+        const near=pulse*(82+14*tier),power=near+far;
+        if(power<=.001){this.field=null;return}
+        const mix=near/power;
+        this.field={
+            x:(horizon?.x||0)*(1-mix)+(this.anchor||0)*g.width*mix,
+            y:(horizon?.y||0)*(1-mix)+g.height*collapseHeight*mix,
+            spin:(1-mix)+(this.side||1)*mix,power,
+            core:Math.max(45,Math.min(g.width,g.height)*.15)
+        };
+        const motion=this.flow(p);
+        // Even a disrupted, heavily armored fighter can thrust out along either axis.
+        const thrust=110*(p.computed?.speedMult||1)*(p.disrupted>0?.62:1);
+        const scale=Math.min(1,thrust/(motion.speed||1));
+        motion.vx*=scale;motion.vy*=scale;motion.speed*=scale;
+        p.x=Math.max(22,Math.min(g.width-22,p.x+motion.vx*dt));
+        p.y=Math.max(g.flightCeiling??g.height*.5,Math.min(g.height-36,p.y+motion.vy*dt));
+    }
+    // A soft core keeps ships from stacking at a point. A small tangential component
+    // carries them along the rotating disk without ever reversing the inward force.
+    flow(u){
+        const f=this.field;
+        const t=u.tidal??={dx:0,dy:0};
+        const x=f.x-u.x,y=f.y-u.y;
+        const d=Math.sqrt(x*x+y*y+f.core*f.core);
+        const force=f.power/(d*(1+.56*d/this.g.height));
+        const twist=f.spin*(.09+.17*f.core/d);
+        t.vx=(x-y*twist)*force;
+        t.vy=(y+x*twist)*force;
+        t.speed=Math.hypot(t.vx,t.vy);
+        return t;
+    }
+    // Route positions are analytic. Integrate displacement separately so the next
+    // route sample cannot erase the pull or feed it back into the formation planner.
+    offset(u,dt,resistance){
+        if(!this.field&&!u.tidal)return null;
+        const t=this.field?this.flow(u):u.tidal;
+        if(!this.field)t.vx=t.vy=t.speed=0;
+        const response=1-Math.exp(-dt*resistance);
+        t.dx+=(t.vx/resistance-t.dx)*response;
+        t.dy+=(t.vy/resistance-t.dy)*response;
+        if(!this.field&&Math.abs(t.dx)+Math.abs(t.dy)<.02)return u.tidal=null;
+        return t;
+    }
+    deflect(u,dt,resistance=2.65){
+        const t=this.offset(u,dt,resistance);
+        if(t){u.x+=t.dx;u.y+=t.dy}
+    }
+    // Homing craft already steer back to their targets every frame.
+    drift(u,dt){
+        if(!this.field)return;
+        const t=this.flow(u);
+        u.x+=t.vx*dt*.65;u.y+=t.vy*dt*.65;
+    }
+    advance(dt){
         const g=this.g,p=g.player,w=g.width,h=g.height;
         if(!g.formationActive||g.boss||g.bossDeath||g.formationTimeLeft<=10){
-            if(this.kind||this.remaining)this.cancel();
+            if(this.kind||this.remaining||this.jammed.size)this.cancel();
             return;
         }
         if(!this.kind){
@@ -574,12 +935,12 @@ window.IcarusEvents=class Battlefield {
         }
         const last=this.t,t=this.t+=dt;
         if(t<0)return;
-        if(t>=7){this.kind=null;this.duels=[];this.paths=[];this.wait=11-this.tier+this.rng()*3;return}
+        if(t>=7){this.kind=null;this.duels=[];this.paths=[];this.ejections=[];this.wait=11-this.tier+this.rng()*3;return}
         const alive=e=>!e.dead&&!e.retreating&&e.hp>0;
         switch(this.kind){
+        case 'flare': this.eject(last);break;
         case 'gravity': {
             const pull=x=>Math.tanh((this.anchor*w-x)/85)*Math.sin(Math.PI*t/7)*(35+9*this.tier)*dt;
-            p.x=Math.max(22,Math.min(w-22,p.x+pull(p.x)));
             for(const b of g.enemyBullets)if(b.breakable)b.x+=pull(b.x)*.65;
             break;
         }
@@ -663,7 +1024,10 @@ window.IcarusEvents=class Battlefield {
         const color=this.raiders?.color||deck[this.kind][2];
         c.save();
         switch(this.kind){
-        case 'flare': flare(c,this,w,h,phase);break;
+        case 'flare':
+            c.save();flare(c,this,w,h,phase);c.restore();
+            for(const a of this.ejections)ejection(c,this,a,phase,this.g.sky?.reduced);
+            break;
         case 'gravity': collapse(c,this,w,h,phase);break;
         case 'meteor': meteor(c,this,w,h,phase);break;
         case 'platform':
@@ -674,6 +1038,25 @@ window.IcarusEvents=class Battlefield {
         case 'rivals': raiders(c,this,w,h,phase,color);break;
         }
         c.restore();
+    }
+    drawGravity(c){
+        const g=this.g,field=this.field;
+        if(!field||g.state!=='playing')return;
+        const reduced=g.sky?.reduced;
+        c.save();c.globalCompositeOperation='lighter';c.lineCap='round';
+        if(g.boss&&!g.boss.entering)drawTide(c,g.boss,field,g.elapsed,reduced);
+        for(const e of g.enemies)drawTide(c,e,field,g.elapsed,reduced);
+        for(const a of g.squadron?.active||[])drawTide(c,a,field,g.elapsed,reduced);
+        drawTide(c,g.player,field,g.elapsed,reduced,true);
+        c.restore();
+    }
+    drawDisruption(c){
+        const g=this.g;
+        if(!this.jammed.size||g.state!=='playing')return;
+        for(const u of this.jammed){
+            if(u.weaponId)continue; // Orbiting mounts have their own offline glow.
+            staticArcs(c,u,u===g.player?28:(u.radius||10)+4,g.elapsed,g.sky?.reduced);
+        }
     }
     hud(c){
         if(!this.kind)return;
@@ -691,7 +1074,8 @@ window.IcarusEvents=class Battlefield {
         c.textAlign='center';c.fillStyle=color;c.font='bold 13px Georgia';
         c.fillText((this.t<0?'INCOMING  ·  ':'')+name.toUpperCase(),0,15,w-12);
         c.font='12px sans-serif';c.fillStyle='#edf4ff';
-        c.fillText(this.saved?'Survivors recovered':hint,0,31,w-12);
+        const jam=this.g.player.solarJam;
+        c.fillText(jam>0?'Weapons & shields offline · '+jam.toFixed(1)+'s':this.saved?'Survivors recovered':hint,0,31,w-12);
         const f=clamp(this.t<0?1+this.t/2:1-this.t/7);
         const x=(w-20)*(f-.5);
         line(c,10-side,38,x,38,color,1.8);

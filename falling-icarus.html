@@ -3257,9 +3257,12 @@
                     }
                 }
             }
+            horizon(w,h){
+                return {x:w*(.48+.135*Math.sin(this.time*.14+this.cycle)),y:h*(.39+.09*Math.cos(this.time*.115))};
+            }
             draw(ctx,w,h,stars,warp){
                 const t=this.time,d=this.distance,theme=this.theme;
-                const cx=w*(.48+.135*Math.sin(t*.14+this.cycle)),cy=h*(.39+.09*Math.cos(t*.115));
+                const {x:cx,y:cy}=this.horizon(w,h);
                 const size=Math.min(w,h*.83),hole=size*.163;
                 const tilt=-.29+.13*Math.sin(t*.17);
                 ctx.save();
@@ -6555,6 +6558,10 @@
                 const speed=(86+Math.min(1,e.age/1.35)*(106+13*(this.difficulty.rows-3)+Math.min(55,this.round*2)))*pace;
                 e.vx=Math.cos(e.angle)*speed;e.vy=Math.sin(e.angle)*speed;
                 e.x+=dt*e.vx;e.y+=dt*e.vy;
+                if(this.events?.field){
+                    this.events.drift(e,dt);
+                    e.vx+=e.tidal.vx*.65;e.vy+=e.tidal.vy*.65;
+                }
                 const distance=Math.hypot(p.x-e.x,p.y-e.y);
                 if(distance<=e.radius+p.radius){
                     e.dead=true;
@@ -6631,8 +6638,10 @@
                 const x=g.x+(g.anchor.x+r*Math.cos(a)-g.x)*mix;
                 const vertical=(1-g.cross)*Math.sin(a)+g.cross*(.74*Math.sin(2*a)+.28);
                 const y=g.y+(g.anchor.y+r*vertical-g.y)*mix;
-                e.vx=(x-e.x)/Math.max(dt,.001);e.vy=(y-e.y)/Math.max(dt,.001);
+                const px=e.x,py=e.y;
                 e.x=x;e.y=y;
+                this.events?.deflect(e,dt,5.5);
+                e.vx=(e.x-px)/Math.max(dt,.001);e.vy=(e.y-py)/Math.max(dt,.001);
             }
 
             deployEscortRing(b,count) {
@@ -6690,8 +6699,10 @@
                     }
                     if(f>=1){e.dive=null;e.diveIn=5.5+e.shotRng()*3;}
                 }
-                e.x=Math.max(14,Math.min(this.width-14,x));
-                e.y=Math.max(16,Math.min(this.height-40,y));
+                e.x=x;e.y=y;
+                this.events?.deflect(e,dt,3.8);
+                e.x=Math.max(14,Math.min(this.width-14,e.x));
+                e.y=Math.max(16,Math.min(this.height-40,e.y));
                 e.vx=(e.x-px)/dt;e.vy=(e.y-py)/dt;
                 if(Math.hypot(e.x-this.player.x,e.y-this.player.y)<this.player.radius+e.radius){
                     this.damagePlayer(26,'Escort collision');e.dead=true;
@@ -7319,6 +7330,7 @@
                     }
                 }
                 rechargeTime*=this.terrain?.regen??1;
+                if(p.solarJam>0)rechargeTime=0;
                 if(p.maxShield>0&&this.shieldOnline())this.relics?.overflow(p.shield+rechargeTime*c.shieldRegen-p.maxShield);
                 if (p.shield < p.maxShield) {
                     p.shield = Math.min(p.maxShield, p.shield + rechargeTime * c.shieldRegen);
@@ -7355,17 +7367,22 @@
                     p.evasionTargetX = bestX;
                     const diffX = bestX - p.x;
                     const maxSpeed = (currentDanger ? 255 : 185) * c.speedMult * (p.disrupted>0?.62:1);
-                    const desiredVx = Math.max(-maxSpeed, Math.min(maxSpeed, diffX * 5.8));
+                    // Spend some of the same thrust budget opposing gravity. Evasion still wins.
+                    const pull=this.events?.field?p.tidal:null;
+                    const desiredVx = Math.max(-maxSpeed, Math.min(maxSpeed, diffX * 5.8-(pull?.vx||0)*.55));
                     p.vx += (desiredVx - p.vx) * Math.min(1, dt * 9.5);
                     p.x = Math.max(22, Math.min(this.width - 22, p.x + p.vx * dt));
                     // Hand the vertical axis back to the AI at flight speed.
-                    p.vy=this.war?Math.max(-200,Math.min(200,(this.height-56-p.y)*6)):0;
-                    p.y=this.war?p.y+p.vy*dt:this.height-56;
+                    const home=this.height-56-p.y;
+                    const climb=pull?Math.min(200,maxSpeed*.86):200;
+                    p.vy=Math.max(-climb,Math.min(climb,home*(pull?2.4:6)-(pull?.vy||0)*.38));
+                    p.y=Math.max(this.flightCeiling,Math.min(this.height-36,p.y+p.vy*dt));
 
                     const targetBank = Math.max(-1, Math.min(1, p.vx / 155));
                     p.bank += (targetBank - p.bank) * Math.min(1, dt * 10);
 
                     if (currentDanger) p.aiState = 'EVADING';
+                    else if(pull?.speed>30)p.aiState='COUNTERTHRUST';
                     else if (this.boss && !this.boss.entering) p.aiState = 'BOSS LOCK';
                     else if (target) p.aiState = 'PREDICT LOCK';
                     else p.aiState = 'SCANNING';
@@ -7482,6 +7499,7 @@
             updateWeaponSystems(dt, target) {
                 const p = this.player;
                 const c = p.computed;
+                if(p.solarJam>0)return;
                 const hasTargets = (target || this.enemies.length > 0 || (this.boss !== null && !this.boss.entering));
                 if (!hasTargets) return;
 
@@ -7521,6 +7539,7 @@
                 // C) Individual Configured Orbiting Orbs
                 for (let i = 0; i < p.orbs.length; i++) {
                     const orb = p.orbs[i];
+                    if(orb.solarJam>0)continue;
                     const orbCfg = ORB_WEAPONS[orb.weaponId];
                     if((orbCfg.base||orb.weaponId)==='pulse_laser' && orb.hot)continue;
                     orb.cooldown -= dt * fireRateMult * c.orbMult;
@@ -7910,6 +7929,7 @@
             }
 
             updateMissileQueue(dt) {
+                if(this.player.solarJam>0)return;
                 for (let i = this.missileQueue.length - 1; i >= 0; i--) {
                     const m = this.missileQueue[i];
                     m.delay -= dt;
@@ -8451,7 +8471,7 @@
 
             shieldOnline(){
                 const p=this.player;
-                return p.shield>0 && (!(p.disrupted>0) || Math.floor((5-p.disrupted)*4)%2===1);
+                return p.shield>0 && !(p.solarJam>0) && (!(p.disrupted>0) || Math.floor((5-p.disrupted)*4)%2===1);
             }
 
             turretImpact(b){
@@ -9016,8 +9036,12 @@
                     const prevX = e.x;
                     const prevY = e.y;
 
+                    // Patrols and drones integrate from their last position. Recover the
+                    // undisturbed route before reapplying the current displacement.
+                    if(!e.slot&&!e.charging&&e.tidal){e.x-=e.tidal.dx;e.y-=e.tidal.dy}
                     if(e.slot){
                         this.attackFormation.move(e,dt,speedMult);
+                        if(!e.charging)this.events?.deflect(e,dt,e.type==='heavy'?3.9:2.65);
                         // Enforce clearance even during a freeze, resize or Evolve surge.
                         e.y=Math.min(e.y,limit);
                         e.x=Math.max(18,Math.min(this.width-18,e.x));
@@ -9042,13 +9066,18 @@
                         e.y += (5.8 + this.round * 0.75) * dt * speedMult * (flight==="surge"?1+.78*Math.sin(e.phase*2):1); // Slower deliberate advance
                     }
 
+                    if(!e.slot&&!e.charging){
+                        this.events?.deflect(e,dt,e.type==='warden'?3.6:2.8);
+                        e.x=Math.max(18,Math.min(this.width-18,e.x));
+                    }
                     e.vx = (e.x - prevX) / Math.max(dt, 0.001);
                     e.vy = (e.y - prevY) / Math.max(dt, 0.001);
 
                     // Favor firing on the forward arc, at the crossing or during a turn.
                     const tempo=e.slot?(e.slot.attack?1.24+.12*this.attackFormation.pressure:.91):1;
-                    e.fireCooldown -= dt * this.difficulty.fire * rung.fireScale * (e.cadence || 1) * speedMult * tempo * (window.IcarusFactions?.tempo(e,formation?.age||0) ?? 1);
-                    if((e.slot?e.slot.ready:e.y >= e.targetY) && e.y < this.height - 135) {
+                    const gunsOnline=!(e.solarJam>0);
+                    if(gunsOnline)e.fireCooldown -= dt * this.difficulty.fire * rung.fireScale * (e.cadence || 1) * speedMult * tempo * (window.IcarusFactions?.tempo(e,formation?.age||0) ?? 1);
+                    if(gunsOnline && (e.slot?e.slot.ready:e.y >= e.targetY) && e.y < this.height - 135) {
                         if(e.type==='lancer' && !this.mutationDue(e) && e.fireCooldown<=0 && !e.charging) e.charging=.66;
                         if(e.charging) e.charging=Math.max(0,e.charging-dt*speedMult);
                         if(e.fireCooldown<=0 && !e.charging) {
@@ -9099,12 +9128,13 @@
                     const rangeX = Math.max(0, this.width / 2 - Math.max(orbitMargin,b.mega?102:72));
                     const phaseRate = (b.mega ? 0.68 : 0.76) + (b.phase - 1) * (b.mega ? 0.10 : 0.16);
                     const motion=b.bays.motion;
-                    const desiredX=this.width/2+Math.sin(motion*phaseRate)*rangeX;
+                    const pull=this.events?.offset(b,dt,b.mega?6:4.5);
+                    const desiredX=this.width/2+Math.sin(motion*phaseRate)*rangeX+(pull?.dx||0);
                     b.x+=(desiredX-b.x)*Math.min(1,dt*7);
                     if (b.phase >= 2) b.x += Math.sin(motion * 1.73) * (b.mega ? 7 : 10)*Math.min(1,dt*7);
                     const margin = Math.min(this.width/2,Math.max(orbitMargin,b.mega ? Math.min(88,b.radius+8) : 62));
                     b.x = Math.max(margin, Math.min(this.width - margin, b.x));
-                    b.y = b.targetY + Math.sin(motion * 1.42) * (b.phase >= 3 ? (b.mega ? 14 : 18) : 12);
+                    b.y = b.targetY + Math.sin(motion * 1.42) * (b.phase >= 3 ? (b.mega ? 14 : 18) : 12)+(pull?.dy||0);
                     const wardPeriod = b.archetype.id === 'mothership' && b.phase === 5 ? 3.0 : 3.8;
                     const wardDuration = b.archetype.id === 'mothership' && b.phase === 5 ? 1.05 : 1.25;
                     b.wardActive = b.mega && !b.disabledSystems?.shield && b.wardPhases.includes(b.phase) && (b.phaseTimer % wardPeriod) < wardDuration;
@@ -9731,15 +9761,16 @@
 
                 const shPct = this.shieldOnline()?Math.max(0, (p.shield / p.maxShield) * 100):0;
                 this.dom.hudShieldBar.style.width = `${shPct}%`;
-                this.dom.hudShieldText.textContent = p.disrupted>0&&!this.shieldOnline()?"OFFLINE":`${Math.floor(p.shield)}/${p.maxShield}`;
+                this.dom.hudShieldText.textContent = (p.solarJam>0||p.disrupted>0&&!this.shieldOnline())?"OFFLINE":`${Math.floor(p.shield)}/${p.maxShield}`;
 
                 for (let i = 0; i < 3; i++) {
                     const dot = this.dom.orbDots[i];
                     if (i < p.orbs.length) {
                         const ow = ORB_WEAPONS[p.orbs[i].weaponId];
                         dot.className = 'w-2.5 h-2.5 rounded-full border border-white/70 transition-all';
-                        dot.style.backgroundColor = ow.color;
-                        dot.style.boxShadow = `0 0 6px ${ow.color}`;
+                        const offline=p.solarJam>0||p.orbs[i].solarJam>0;
+                        dot.style.backgroundColor = offline?'#ff7426':ow.color;
+                        dot.style.boxShadow = '0 0 6px '+dot.style.backgroundColor;
                         dot.title = `Orb #${i + 1}: ${ow.name} Lv.${this.mastery(ow.id,true).level}`;
                     } else {
                         dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-700 border border-slate-600 transition-all';
@@ -9782,11 +9813,11 @@
                     badge.textContent='+'+this.war.stacks.length*.5+'× '+Math.ceil(this.war.stacks[0]-this.war.time)+'s';
                     this.dom.activeBuffsBar.append(badge);
                 }
-                for(const [name,seconds] of [['ION',p.disrupted],['BURN',p.burn]]){
+                for(const [name,seconds] of [['JAM',p.solarJam],['ION',p.disrupted],['BURN',p.burn]]){
                     if(!(seconds>0))continue;
                     const badge=document.createElement('span');
                     badge.style.cssText='color:#ffad91;font:bold 10px monospace';
-                    badge.textContent=name+' '+Math.ceil(seconds)+'s';
+                    badge.textContent=name+' '+(name==='JAM'?seconds.toFixed(1):Math.ceil(seconds))+'s';
                     this.dom.activeBuffsBar.appendChild(badge);
                 }
                 if (p.rapidTimer > 0) {
@@ -10086,6 +10117,7 @@
                 if(skyEvent)this.events.draw(ctx);
                 this.terrain?.draw(ctx);
                 if(!skyEvent)this.events?.draw(ctx);
+                this.events?.drawGravity(ctx);
                 this.squadron?.draw(ctx);
                 this.relics?.draw(ctx);
                 if (this.wingTrails.length > 1) {
@@ -10320,6 +10352,7 @@
 
                 this.drawPlayer(ctx, this.player);
                 if((PRIMARY_WEAPONS[this.player.primary.id].base||this.player.primary.id)==='gatling')this.drawVulcan(ctx,this.player);
+                this.events?.drawDisruption(ctx);
                 this.drawPulseHeat(ctx,this.player);
 
                 for (const pt of this.particles) {
@@ -11611,18 +11644,19 @@
                     const oy = p.y + Math.sin(angle) * 20;
 
                     ctx.save();
-                    ctx.fillStyle = ow.color;
-                    ctx.shadowColor = ow.color;
+                    const offline=p.solarJam>0||orb.solarJam>0;
+                    ctx.fillStyle = offline?'#521b15':ow.color;
+                    ctx.shadowColor = offline?'#ff6725':ow.color;
                     ctx.shadowBlur = 10;
                     ctx.beginPath();
                     ctx.translate(ox,oy);
                     ctx.rotate(angle);
-                    ctx.strokeStyle='#ffdc94'; ctx.lineWidth=1.1;
+                    ctx.strokeStyle=offline?'#ff792d':'#ffdc94'; ctx.lineWidth=1.1;
                     ctx.ellipse(0,0,8,4,.55,0,Math.PI*2);ctx.stroke();
                     ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);
                     ctx.fill();
 
-                    ctx.fillStyle = '#ffffff';
+                    ctx.fillStyle = offline?'#ff9d64':'#ffffff';
                     ctx.beginPath();
                     ctx.arc(0,0,2,0,Math.PI*2);
                     ctx.fill();
@@ -11909,7 +11943,7 @@
                     ctx.moveTo(x-1.6,-5); ctx.lineTo(x,-9-flame); ctx.lineTo(x+1.6,-5); ctx.fill();
                 }
                 ctx.drawImage(this.fleetPlate(e.type,enemyColor,enemyColor,true),-r,-r,2*r,2*r);
-                window.IcarusFactions?.mark(ctx,e.house,e.radius,false,e.plating);
+                window.IcarusFactions?.mark(ctx,e.house,e.radius,false,e.plating&&!(e.solarJam>0));
                 if(e.genes)this.drawMutation(ctx,e);
                 if (e.hp < e.maxHp) {
                     ctx.fillStyle = 'rgba(2,6,23,0.8)';

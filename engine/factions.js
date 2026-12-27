@@ -39,7 +39,7 @@ function tempo(e,time){
     return 1;
 }
 function incoming(g,e,dmg){
-    if(!e.plating||dmg<=0)return dmg;
+    if(!e.plating||e.solarJam>0||dmg<=0)return dmg;
     e.plating=false;
     g.spawnBurst(e.x,e.y,e.house.color,5);
     return dmg-Math.min(dmg*.5,e.maxHp*.2);

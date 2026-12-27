@@ -1,7 +1,7 @@
 (() => {
 const rules=[
     'Atmosphere slows breakable shots',
-    'Gravity bends shots toward the disk',
+    'Gravity pulls ships and bends shots',
     'Dense clouds weaken targeting lead',
     'Rock cover stops breakable shots',
     'Volcanic heat • Faster Pulse heating',
@@ -55,7 +55,7 @@ window.IcarusTerrain=class {
         this.distortion=!!(w[1]||w[7]||w[11]||w[13]||w[16]||w[17]);
         this.surge=1+w[13]*.16*Math.sin(t*2.3)-w[17]*.13;
         const disk=s.theme===1?s:next;
-        this.center=g.width*(.48+.135*Math.sin((disk?.time||0)*.14+(disk?.cycle||0)));
+        this.center=disk?.horizon?.(g.width,g.height).x??g.width*.48;
         const wind=28*this.tide+this.fold*19*Math.sin(t*1.6);
         if(wind)p.x=Math.max(22,Math.min(g.width-22,p.x+wind*dt));
         const active=blend>.5?next:s;

@@ -135,7 +135,13 @@ window.IcarusSquadron=class {
             const trail=id==='cherub'?-12:id==='paladin'?62:32;
             const ty=Math.max(28,Math.min(g.height-18,p.y-trail-(86-trail)*tuck-5*Math.sin(g.elapsed*2+a.side)));
             a.x+=(tx-a.x)*Math.min(1,dt*10);a.y+=(ty-a.y)*Math.min(1,dt*10);
+            if(g.events?.field){
+                g.events.drift(a,dt);
+                a.x=Math.max(16,Math.min(g.width-16,a.x));
+                a.y=Math.max(18,Math.min(g.height-18,a.y));
+            }
             if(near(a,p)<36)a.y=Math.min(a.y,p.y-Math.sqrt(Math.max(0,1296-(a.x-p.x)**2)));
+            if(a.solarJam>0)continue;
             a.wait-=dt*(1+.08*(a.rank-1));
             if(a.wait>0)continue;
             a.wait=.15;
@@ -147,7 +153,7 @@ window.IcarusSquadron=class {
                 a.wait=2.1-.45*this.pressure;
             }else if(id==='cherub'){
                 const hurt=p.hp<p.maxHp;
-                if(!hurt&&(p.shield>=p.maxShield||p.disrupted>0))continue;
+                if(!hurt&&(p.shield>=p.maxShield||p.disrupted>0||p.solarJam>0))continue;
                 const amount=(hurt?3:5)*(a.rank>=3&&p.hp<p.maxHp*.35?2:1);
                 const gain=Math.min(amount,hurt?p.maxHp-p.hp:p.maxShield-p.shield);
                 if(hurt)p.hp+=gain;else p.shield+=gain;

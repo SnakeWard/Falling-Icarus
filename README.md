@@ -155,7 +155,8 @@ The Hall Durable Object stores rankings in SQLite. Anonymous run tickets expire 
 
 Campaign and Forever War draw from a seeded seven-event deck during timed formations. Each event has a two-second warning and seven seconds of activity. A quiet window protects the last ten seconds before bosses. Difficulty affects event spacing, meteor density and stellar pull.
 
-- Solar flares reduce predictive lead. Stellar collapse pulls the fighter and breakable shots sideways.
+- Solar flares reduce predictive lead and launch two coronal mass ejections. Dodge the bright curved fronts between the dashed warning lines. The trailing plasma is harmless. Each front can jam a ship once for 1.3 seconds. A direct hit interrupts weapons, linked orbs and shield protection while preserving steering and stored shield charge. An orb clipped on its own goes offline independently. Wingmen suspend their abilities, enemy guns stop firing and Iron Sepulchre plating stops absorbing hits until recovery.
+- Stellar Collapse gives two seconds of warning before it pulls ships toward the singularity. Thrust against the blue-violet streams to hold your line. Autopilot uses part of its steering power to compensate. Enemy formations strain against the pull, then recover their routes. Breakable shots drift sideways while marked firing lanes stay fixed.
 - Amber meteor tracks and pink battery lanes threaten both sides. Environmental hits slow and weaken enemies, leaving the finishing blow to the player.
 - A drifting wreck screens breakable shots. Rogue squadrons exchange fire with nearby enemies.
 - Stay within the distress ring for one second to repair 10% hull and earn 300 base points.
@@ -228,7 +229,7 @@ The hangar and the in-flight sector strip show the active rule. Forever War inte
 | Sector | Combat rule |
 | --- | --- |
 | Planetfall | Breakable enemy shots travel 9% slower. |
-| Event Horizon | Shots bend toward the moving disk. |
+| Event Horizon | The moving disk exerts a gentler pull on ships throughout the stage, including the boss fight. Shots bend toward the disk. |
 | Nebula palettes | Predictive lead fluctuates between 36% and 88%. |
 | Shattered Belt / Planetary Rings | Moving rock cover blocks physical player shots and breakable enemy shots. Ring fragments are smaller and weaker. |
 | Ember Caldera / Dying Sun | Pulse heat rises 16% / 26% faster. The sun also reduces vent speed by 18%. |
