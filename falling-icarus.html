@@ -752,7 +752,22 @@
         #galactic-map{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;overflow:hidden;border:0;background:#040915;color:#f7e2af}
         #galactic-map::backdrop{background:#020610}
         #stellar-root{display:block;height:100%;width:100%;overflow:auto;touch-action:auto}
-        #open-galaxy{background:#122335;border:1px solid #7088a4;color:#a3ebff;padding:5px 12px;font:600 11px system-ui;border-radius:6px;cursor:pointer}
+        #war-hangar-actions{display:flex;gap:6px;order:-1}
+        #war-hangar-actions[hidden],#war-briefing{display:none}
+        #war-hangar-actions button{flex:1}
+        @media(max-height:1000px){
+            #screen-hangar.galactic{overflow-y:auto}
+            .galactic #war-briefing{display:block}
+            .galactic #hangar-body{min-height:180px}
+            .galactic #hangar-intel:not(.expanded)>:not(#war-hangar-actions,.war-support),
+            .galactic #hangar-intel:not(.expanded)~#hangar-bay{display:none}
+            .galactic #hangar-intel:not(.expanded){padding:0;border:none}
+            .galactic #hangar-body + div{position:sticky;bottom:0;background:#030718;z-index:2}
+        }
+        @media(min-height:800px) and (max-height:1000px){
+            #screen-hangar.galactic:has([data-tab="look"].hangar-tab-active) #hangar-bay{display:block}
+        }
+        #open-galaxy,#war-briefing{background:#122335;border:1px solid #7088a4;color:#a3ebff;padding:5px 12px;font:600 11px system-ui;border-radius:6px;cursor:pointer}
         #open-galaxy[hidden],[data-final][hidden]{display:none!important}
     </style>
 </head>
@@ -1002,10 +1017,13 @@
                         <span id="intel-mutator" class="truncate">Clear Sky • Solar Phalanx</span>
                         <span id="intel-weak" class="text-emerald-300 font-bold shrink-0 ml-2">WEAK: CRYO/PIERCE</span>
                     </div>
-                            <button type="button" id="open-galaxy" hidden>← Change destination</button>
+                    <div id="war-hangar-actions" hidden>
+                        <button type="button" id="open-galaxy" hidden>← Change destination</button>
+                        <button type="button" id="war-briefing" aria-expanded="false" aria-controls="hangar-intel hangar-bay">Briefing &amp; ship ▾</button>
+                    </div>
                             <div id="sector-intel"></div>
                             <div id="intel-house" style="font-size:10px;line-height:1.35"></div>
-                            <div style="display:flex;gap:4px"><button id="nemesis-open" style="flex:1" type="button" hidden>Command archive</button>
+                            <div class="war-support" style="display:flex;gap:4px"><button id="nemesis-open" style="flex:1" type="button" hidden>Command archive</button>
                             <button id="relic-open" type="button" hidden>Reliquary</button>
                             <button id="squad-open" type="button" hidden>Squadron</button></div>
                 </div>
@@ -1143,6 +1161,7 @@
                         <div class="text-[10px] text-slate-400 uppercase">Round Reached</div>
                         <div id="go-round" class="font-display text-lg font-bold text-cyan-300">1</div>
                     </div>
+                    <div id="go-salvage" class="col-span-2 text-xs text-amber-300" hidden></div>
                     <div class="col-span-2 pt-2 border-t border-slate-800">
                         <div class="text-[10px] text-slate-400 uppercase mb-1.5">Final Ship Build</div>
                         <div id="go-weapons-list" class="flex flex-wrap gap-1"></div>
@@ -4503,7 +4522,7 @@
                         return;
                     }
                     if(galactic){
-                        document.getElementById('mode-tip').textContent='Select a front and defeat its flagship. Every victory advances the war.';
+                        document.getElementById('mode-tip').textContent='Bank scrap and capture systems to unlock new gear. Keep half your haul on defeat.';
                         return;
                     }
                     document.getElementById('mode-tip').textContent=this.modeSelect.value==='evolve'
@@ -4732,6 +4751,10 @@
                     });
                 });
 
+                document.getElementById('war-briefing').onclick=event=>{
+                    this.setBriefing(event.currentTarget.getAttribute('aria-expanded')!=='true');
+                };
+
                 // Hangar Tab Switching
                 document.querySelectorAll('.hangar-tab').forEach(btn => {
                     btn.addEventListener('click', () => {
@@ -4752,7 +4775,9 @@
                         this.showToast('Need 25 Solar Scrap for Hull Repair.');
                         return;
                     }
-                    this.scrap -= 25;
+                    if(this.operation){
+                        if(!this.galaxy.spend(25))return;
+                    }else this.scrap -= 25;
                     this.player.hp = Math.min(this.player.maxHp, this.player.hp + 45);
                     this.sound.playPowerup(false);
                     this.refreshHangarUI();
@@ -5021,6 +5046,9 @@
                 if(this.modeSelect.value==='galaxy'&&!operation){this.galaxy.open();return}
                 this.galaxy?.flush();
                 this.operation=operation;
+                this.dom.screenHangar.classList.toggle('galactic',!!operation);
+                document.getElementById('war-hangar-actions').hidden=!operation;
+                this.setBriefing(false);
                 document.getElementById('open-galaxy').hidden=!operation;
                 document.querySelector('[data-final]').hidden=!!operation;
                 this.dom.btnRetry.textContent=operation?'RETURN TO GALACTIC MAP':'REBUILD & FLY AGAIN';
@@ -5030,7 +5058,7 @@
                 this.war=this.modeSelect.value==='war'?new ForeverWar(this):null;
                 document.body.classList.toggle('war-run',!!this.war);
                 document.getElementById('flight-label').textContent=operation?'SYS':this.war?'∞':'RND';
-                this.dom.hudScrap.previousElementSibling.textContent=this.war?'Taps':'Scrap';
+                this.dom.hudScrap.previousElementSibling.textContent=this.war?'Taps':operation?'Salvage':'Scrap';
                 this.dom.goRound.previousElementSibling.textContent=operation?'System':this.war?'Survival time':'Round Reached';
                 this.dom.btnLadder.style.display=(this.war||operation)?'none':'';
                 document.querySelector('[data-final]').textContent=this.war?'♛ Post score / Forever War':'♛ Post score / Global scores';
@@ -5248,13 +5276,21 @@
                 return this.operation?this.galaxy.rung(rung):rung;
             }
 
+            setBriefing(show){
+                const button=document.getElementById('war-briefing');
+                button.textContent=show?'Hide briefing ▴':'Briefing & ship ▾';
+                button.setAttribute('aria-expanded',String(show));
+                document.getElementById('hangar-intel').classList.toggle('expanded',show);
+                this.dom.screenHangar.scrollTop=0;
+            }
+
             openHangar(title, subtitle) {
                 this.state = 'hangar';
                 this.sound.setMusicKind('repose', true);
                 this.recomputeShipStats(true); // Full Aegis shield recharge between rounds
                 this.sky.prepare(this.ladder.seedStr,this.round,this.operation?.system.theme);
                 if(this.terrain)document.getElementById('sector-intel').textContent=this.sky.name+' · '+this.terrain.describe(this.sky);
-                if(!this.war)this.foundryStock();
+                if(!this.war&&!this.operation)this.foundryStock();
                 this.foundryFilter=null;
                 this.dom.hangarTitle.textContent = title;
                 this.player.trainingNews=[];
@@ -5274,6 +5310,7 @@
                 const nextMega = this.operation?this.operation.mega:getMegaBossForRound(this.round);
                 const isGauntlet = [20,40].includes(this.round);
 
+                this.dom.hangarScrap.previousElementSibling.textContent=this.operation?'Banked scrap':'Solar Scrap';
                 this.dom.hangarScrap.textContent = this.scrap;
                 this.dom.intelRound.textContent = `NEXT: ROUND ${nextRung.round}`;
                 this.dom.intelBoss.textContent = isGauntlet
@@ -5491,14 +5528,7 @@
                             equipped,
                             cost: w.cost,
                             onClick: () => {
-                                if (!unlocked) {
-                                    if (this.scrap < w.cost) {
-                                        this.showToast(`Need ${w.cost} Scrap to unlock ${w.name}.`);
-                                        return;
-                                    }
-                                    this.scrap -= w.cost;
-                                    p.unlockedPrimaries.add(w.id);
-                                }
+                                if(!this.buyItem(w,p.unlockedPrimaries))return;
                                 p.primary.id = w.id;
                                 this.sound.playPowerup(false);
                                 this.refreshHangarUI();
@@ -5520,14 +5550,7 @@
                             equipped,
                             cost: w.cost,
                             onClick: () => {
-                                if (!unlocked) {
-                                    if (this.scrap < w.cost) {
-                                        this.showToast(`Need ${w.cost} Scrap to unlock ${w.name}.`);
-                                        return;
-                                    }
-                                    this.scrap -= w.cost;
-                                    p.unlockedSecondaries.add(w.id);
-                                }
+                                if(!this.buyItem(w,p.unlockedSecondaries))return;
                                 p.secondary.id = w.id;
                                 this.sound.playPowerup(false);
                                 this.refreshHangarUI();
@@ -5596,19 +5619,13 @@
                                     <span style="color:${unlocked ? w.color : '#64748b'}">${w.short} L${rank.level}</span>
                                     <span class="text-[9px] text-slate-400">${isSel ? 'ACTIVE' : (unlocked ? w.tag : w.cost + ' SLV')}</span>
                                 `;
-                                if(this.designLock(w)){
-                                    b.disabled=true;b.lastElementChild.textContent=this.designLock(w);
+                                const lock=this.designLock(w);
+                                if(lock){
+                                    b.disabled=true;b.lastElementChild.textContent=lock;
                                 }
                                 b.title=w.name+' • '+Math.floor(rank.xp)+' XP • '+MILESTONES[w.id].join(' / ');
                                 b.addEventListener('click', () => {
-                                    if (!unlocked) {
-                                        if (this.scrap < w.cost) {
-                                            this.showToast(`Unlock ${w.name} for ${w.cost} Scrap first.`);
-                                            return;
-                                        }
-                                        this.scrap -= w.cost;
-                                        owned.add(w.id);
-                                    }
+                                    if(!this.buyItem(w,owned))return;
                                     orb.weaponId = w.id;
                                     orb.cooldown = .15;
                                     this.sound.playPowerup(false);
@@ -5623,16 +5640,26 @@
                 }
             }
 
-            equipDesign(item){
-                const p=this.player,{slot,id,cost,name}=item;
-                if(this.designLock(item))return;
-                if(slot==='paint')return this.equipLivery('paint',id);
-                const owned=ownedDesigns(p,slot);
-                if(!owned.has(id)){
-                    if(!this.war&&this.round<item.round)return;
-                    if(this.scrap<cost)return this.showToast('Need '+cost+' Solar Scrap for '+name+'.');
-                    this.scrap-=cost;owned.add(id);
+            buyItem(item,owned,cosmetic=false){
+                if(owned.has(item.id))return true;
+                if(this.designLock(item))return false;
+                if(this.operation){
+                    if(!this.galaxy.spend(item.cost,cosmetic?null:item))return false;
+                }else{
+                    if(this.scrap<item.cost){
+                        this.showToast('Need '+item.cost+' Solar Scrap for '+item.name+'.');
+                        return false;
+                    }
+                    this.scrap-=item.cost;
                 }
+                owned.add(item.id);
+                return true;
+            }
+
+            equipDesign(item){
+                const p=this.player,{slot,id}=item;
+                if(slot==='paint')return this.equipLivery('paint',id);
+                if(!this.buyItem(item,ownedDesigns(p,slot)))return;
                 if(item.short)p[slot].id=id;
                 else {p.modules[slot]=id;this.recomputeShipStats(true);}
                 this.sound.playPowerup(false);
@@ -5640,7 +5667,8 @@
             }
 
             foundryPool(){
-                return FOUNDRY.filter(it=>it.round<=this.round&&!ownedDesigns(this.player,it.slot).has(it.id));
+                return FOUNDRY.filter(it=>!ownedDesigns(this.player,it.slot).has(it.id)&&
+                    (this.operation?!this.galaxy.lock(it):it.round<=this.round));
             }
             foundryStock(){
                 if(this.shop?.round!==this.round){
@@ -5649,7 +5677,7 @@
                 return this.shop;
             }
             rerollFoundry(){
-                if(this.war||this.state!=='hangar')return;
+                if(this.war||this.operation||this.state!=='hangar')return;
                 const old=this.foundryStock(),cost=10+old.roll*5;
                 const next=rollStock(this.foundryPool(),this.ladder.seedStr,this.round,old.roll+1,old.stock);
                 if(!next.stock.some(id=>!old.stock.includes(id)))return this.showToast('All remaining designs are on display.');
@@ -5658,6 +5686,7 @@
                 this.sound.playPowerup(false);this.refreshHangarUI();
             }
             designLock(item){
+                if(this.operation)return this.galaxy.lock(item);
                 if(!item?.rarity||this.war||ownedDesigns(this.player,item.slot).has(item.id))return '';
                 if(item.round>this.round)return 'ROUND '+item.round;
                 return this.foundryStock().stock.includes(item.id)?'':'OFF ROTATION';
@@ -5696,17 +5725,17 @@
                 }
             }
             renderFoundry(body){
-                const p=this.player,shop=this.war?null:this.foundryStock();
+                const p=this.player,shop=this.war||this.operation?null:this.foundryStock();
                 const pool=this.foundryPool();
                 const canRoll=(!this.foundryFilter||this.foundryFilter==='Stock')&&shop&&pool.some(it=>!shop.stock.includes(it.id));
-                const title=shop?(shop.mega?'✦ MEGA CACHE':'✦ FOUNDRY')+' · R'+this.round:'✦ CELESTIAL FOUNDRY';
+                const title=this.operation?'✦ WAR FOUNDRY':shop?(shop.mega?'✦ MEGA CACHE':'✦ FOUNDRY')+' · R'+this.round:'✦ CELESTIAL FOUNDRY';
                 body.appendChild(this.createSectionHeader(title,canRoll?'REROLL · '+(10+shop.roll*5)+' SLV':null,
                     ()=>this.rerollFoundry(),canRoll&&this.scrap>=10+shop.roll*5));
                 const selected=this.foundryFilter||(this.war?'Owned':'Stock');
                 const tabs=document.createElement('div');
                 tabs.style.cssText='display:flex;gap:5px;flex-wrap:wrap';
                 const unlocked=it=>ownedDesigns(p,it.slot).has(it.id);
-                const available=it=>shop&&shop.stock.includes(it.id)&&!unlocked(it);
+                const available=it=>this.operation?pool.includes(it):shop&&shop.stock.includes(it.id)&&!unlocked(it);
                 for(const name of this.war?['Owned','Sets']:['Stock','Owned','Sets','Catalog']){
                     const btn=document.createElement('button');
                     btn.type='button';btn.textContent=name+(name==='Stock'?' '+FOUNDRY.filter(available).length:'');
@@ -5729,13 +5758,18 @@
                 const info=document.createElement('p');
                 info.className='text-[11px] text-slate-300 leading-snug';
                 info.textContent=this.war?'All designs unlocked. Equip matching parts to activate set bonuses.':
+                    this.operation?'Liberate systems and capitals to open new designs. Gear lasts for this '+(this.operation.solo?'solo campaign':'season')+'. Paint is permanent.':
                     selected==='Stock'?'New stock after each boss. Purchased gear stays in Owned.':
                     selected==='Owned'?'Swap purchased designs at no cost.':'Browse all designs and their earliest eligible round.';
                 body.appendChild(info);
                 const group=it=>it.slot==='paint'?'Paint':it.short?'Weapons':'Parts';
                 const list=FOUNDRY.filter(it=>selected==='Stock'?available(it):
                     (selected!=='Owned'||unlocked(it))&&(!this.designCategory||this.designCategory==='All'||this.designCategory===group(it)));
-                if(!list.length)info.textContent=selected==='Stock'?'No more offers this visit. Check back after the next boss.':'No designs in this selection. Check Stock or change categories.';
+                if(!list.length){
+                    info.textContent=selected!=='Stock'?'No designs in this selection. Check Stock or change categories.':
+                        this.operation?'No unowned designs available. See Catalog for the next unlocks.':
+                        'No more offers this visit. Check back after the next boss.';
+                }
                 for(const item of list.sort((a,b)=>a.round-b.round||a.cost-b.cost)){
                     const {slot,id,name,color,cost}=item;
                     const card=this.createItemCard({item,name,color,cost,unlocked:unlocked(item),equipped:equippedId(p,slot)===id,
@@ -5813,14 +5847,7 @@
                         equipped,
                         cost: mod.cost,
                         onClick: () => {
-                            if (!unlocked) {
-                                if (this.scrap < mod.cost) {
-                                    this.showToast(`Need ${mod.cost} Solar Scrap to unlock ${mod.name}.`);
-                                    return;
-                                }
-                                this.scrap -= mod.cost;
-                                p.unlockedModules[slotKey].add(mod.id);
-                            }
+                            if(!this.buyItem(mod,p.unlockedModules[slotKey]))return;
                             p.modules[slotKey] = mod.id;
                             this.recomputeShipStats(true);
                             this.sound.playPowerup(false);
@@ -8542,7 +8569,7 @@
             beginPlayerDeath(){
                 this.events?.cancel();
                 if(this.state!=='playing')return;
-                this.galaxy?.flush();
+                if(this.operation)this.galaxy.settle(false);
                 if(this.boss?.hp>0&&!this.bossDeath&&!this.boss.entering)this.promotion=this.command?.finish(this.boss,false);
                 const p=this.player;
                 p.hp=0;
@@ -8751,7 +8778,10 @@
                 this.syncManualControls();
                 this.squadron?.save();
                 this.logbook?.finish();
-                this.galaxy?.flush();
+                const salvage=document.getElementById('go-salvage');
+                const receipt=this.operation&&this.galaxy.settle(false);
+                salvage.hidden=!receipt;
+                if(receipt)salvage.textContent='Recovered '+receipt.kept+' of '+receipt.earned+' scrap · '+this.operation.economy.balance+' banked';
                 if(!this.operation)this.hall.finish(this);
                 this.dom.goScore.textContent = this.score.toLocaleString();
                 this.dom.goRound.textContent = this.operation?this.operation.system.name:this.war?flightTime(this.war.time):this.round;
@@ -9681,7 +9711,7 @@
                         clock.textContent = `${mins}:${String(secs).padStart(2, '0')}`;
                     }
                 }
-                this.dom.hudScrap.textContent = this.war?this.war.taps:this.scrap;
+                this.dom.hudScrap.textContent = this.war?this.war.taps:this.operation?'+'+this.galaxy.salvage():this.scrap;
                 this.dom.hudScore.textContent = this.score.toLocaleString();
                 const hudMode = this.state === 'hangar' ? this.getControlMode() : this.getControlMode(true);
                 const factor=document.getElementById('score-factor');
@@ -10583,7 +10613,8 @@
                         ctx.fillText('✦  '+d.relic.name+' recovered',this.width/2,y+60,this.width-28);
                         ctx.fillStyle='#fcd34d';ctx.font='bold 8px Orbitron, sans-serif';
                     }
-                    const reward=this.war||this.operation?'+'+d.scoreGain.toLocaleString()+' SCORE':'+'+d.bossScrap+' SCRAP   //   +'+d.scoreGain.toLocaleString()+' SCORE';
+                    const haul=d.bossScrap+(this.operation?this.galaxy.salvage():0);
+                    const reward=(this.war?'':'+'+haul+' SCRAP   //   ')+'+'+d.scoreGain.toLocaleString()+' SCORE';
                     ctx.fillText((d.claim?.seal?'SEAL CAPTURED  •  ':'')+reward, this.width / 2, y + 39, this.width - 28);
                     ctx.globalAlpha = 1;
                 }
@@ -11101,15 +11132,7 @@
                 const catalog = LIVERY_SLOTS[slot];
                 const item = LIVERY[catalog].find(entry => entry.id === id);
                 if (!item || !this.player) return;
-                if (!this.player.unlockedLivery[slot].has(id)) {
-                    if(this.designLock(item))return;
-                    if (this.scrap < item.cost) {
-                        this.showToast('Need ' + item.cost + ' Scrap to unlock ' + item.name + '.');
-                        return;
-                    }
-                    this.scrap -= item.cost;
-                    this.player.unlockedLivery[slot].add(id);
-                }
+                if(!this.buyItem(item,this.player.unlockedLivery[slot],true))return;
                 this.player.livery[slot] = id;
                 this.saveIdentity();
                 this.sound.playPowerup(false);
@@ -11181,6 +11204,7 @@
                 const canvas = this.dom.hangarShipCanvas;
                 if (!canvas || !this.player || this.state !== 'hangar') return;
                 const rect = canvas.getBoundingClientRect();
+                if(!rect.height)return;
                 const w = Math.max(220, rect.width || 320);
                 const h = Math.max(88, rect.height || 118);
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);

@@ -63,6 +63,14 @@ aside{position:relative;overflow:auto;background:linear-gradient(165deg,#111e35,
 #mastery-link{width:100%;padding:10px 0 0;text-align:left;color:var(--gold);font-size:13px}
 #mastery-link:hover{color:#ffefa5}
 #mastery-link span{display:block;font-size:12px;color:#b9cfe6}
+#bank-link{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px;width:100%;border-top:1px solid #a790623b;margin-top:9px;padding-top:9px;font-size:13px;text-align:left;color:var(--gold)}
+#bank-link:hover{color:#fff3bc}
+#bank-link span{font-size:12px;color:#b9cfe6}
+#chronicle #economy-text{font-size:13px;line-height:1.5}
+#technology li{display:grid;grid-template-columns:37% 1fr;gap:8px;align-items:baseline}
+#technology b{font-size:12px;color:#b9cfe6}
+#technology .ready b{color:#88edce}
+#chronicle #dismiss{position:sticky;top:0;background:#101c2f;z-index:1}
 #ranks{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:12px 0 8px}
 #ranks span{border-top:3px solid #3d4967;color:#a1aec7;text-align:center;padding:4px 0;font-size:12px}
 #ranks .available{border-color:#81e7d8;color:#a6f6ea}
@@ -105,7 +113,8 @@ aside{position:relative;overflow:auto;background:linear-gradient(165deg,#111e35,
 <div id="details">
 <p id="brief"></p>
 <div id="campaign"><div class="row"><span id="state" class="micro"></span><div class="spacer"></div><span id="progress"></span></div><div id="track"><div id="fill"></div></div><div id="figures"></div>
-<button type="button" id="mastery-link" aria-haspopup="dialog"><b id="mastery-title"></b><span id="mastery-next"></span></button></div>
+<button type="button" id="mastery-link" aria-haspopup="dialog"><b id="mastery-title"></b><span id="mastery-next"></span></button>
+<button type="button" id="bank-link" aria-haspopup="dialog"><b id="bank"></b><span id="bank-goal"></span></button></div>
 <dl><dt>Battlefield</dt><dd id="scene"></dd><dt>Enemy command</dt><dd id="boss"></dd></dl>
 <div id="routeLabel" class="micro">Jump routes</div><div id="paths"></div>
 </div>
@@ -114,7 +123,8 @@ aside{position:relative;overflow:auto;background:linear-gradient(165deg,#111e35,
 </main>
 <dialog id="chronicle"><button class="status" id="dismiss">Close</button><h3>War chronicle</h3><p id="summary"></p><h3>Weapon mastery</h3>
 <div id="ranks"></div><p id="mastery-text"></p><ul id="mastery-items"></ul>
-<h3>Service medals</h3><p id="ribbons"></p><h3>Recent dispatches</h3><ul id="history"></ul><button class="status" id="renew" hidden>Restart solo map and reset mastery</button></dialog></div>`;
+<h3 id="bank-title">Solar Scrap</h3><p id="economy-text"></p><ul id="technology"></ul>
+<h3>Service medals</h3><p id="ribbons"></p><h3>Recent dispatches</h3><ul id="history"></ul><button class="status" id="renew" hidden>Restart solo map · Reset gear, scrap & mastery</button></dialog></div>`;
 let board,built=false,preloadId=0;
 const $=id=>root.getElementById(id),TAU=Math.PI*2,cos=Math.cos,sin=Math.sin;
 let seed=723;const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -464,6 +474,9 @@ function brief(){
  }
  const limit=R.mastery(board);
  $('mastery-title').textContent='Weapon mastery  ·  Lv '+limit.cap+' cap  ›';
+ $('bank').textContent=ctrl.balance(board).toLocaleString()+' scrap banked  ›';
+ const next=ctrl.technologies(board).find(t=>!t.ready);
+ $('bank-goal').textContent=next?'Next tech · '+next.goal:'All tech available';
  $('mastery-next').textContent=limit.hint;
  $('scene').textContent=s.sky;
  const rule=document.createElement('span');rule.textContent=s.rule;$('scene').append(rule);
@@ -569,12 +582,27 @@ function masteryLog(){
  }
  if(!progress.children.length)progress.textContent='Fire at enemies to train your ship and orb weapons.';
 }
+function economyLog(){
+ $('bank-title').textContent='Solar Scrap · '+ctrl.balance(board).toLocaleString()+' banked';
+ $('economy-text').textContent='Keep all new scrap on victory and half on defeat. Your bank is safe. Liberate territory to buy gear in the hangar. '+
+    (board.solo?'Restarting this map':'Each new season')+' resets gear and the bank to 60 scrap. Paint and medals stay with you.';
+ const list=$('technology');
+ list.replaceChildren();
+ for(const tech of ctrl.technologies(board)){
+    const row=document.createElement('li'),goal=document.createElement('b');
+    goal.textContent=(tech.ready?'✓ ':'◇ ')+tech.goal;
+    if(tech.ready)row.className='ready';
+    row.append(goal,tech.name);list.append(row);
+ }
+}
+$('bank-link').onclick=()=>{journal();$('bank-title').scrollIntoView({block:'start'})};
 $('mastery-link').onclick=()=>{journal();$('ranks').scrollIntoView({block:'nearest'})};
 function journal(){
  const d=$('chronicle'),fmt=ms=>new Date(ms).toLocaleDateString(undefined,{month:'short',day:'numeric'});
  $('summary').textContent=board.solo?'Solo map • Each victory secures a system. This campaign is separate from the hosted war.':
     'Season '+board.season+' ends '+fmt(R.ends(board))+'. '+names[R.weekly(Date.now())]+' is on the offensive. At midnight UTC, the most advanced unliberated front in its territory loses up to 20 progress. Captured systems stay secure this season.';
  masteryLog();
+ economyLog();
  const earned=ctrl.medals();
  $('ribbons').replaceChildren();
  for(const [name,how] of [['First Light','Win a sortie'],['Starbreaker','Defeat a capital flagship'],['Trinity','Win on all three fronts']]){

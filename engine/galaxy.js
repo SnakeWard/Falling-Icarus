@@ -4,6 +4,56 @@ const soloKey='icarus-solo-map-v1',medalKey='icarus-war-medals-v1';
 const byId=id=>document.getElementById(id);
 const trainingSlot=solo=>'icarus-war-mastery-v1-'+(solo?'solo':'shared');
 const weapon=(catalog,id)=>typeof id==='string'&&Object.hasOwn(catalog,id);
+const cycleOf=board=>board.solo?(board.cycle||0):board.season;
+const startingScrap=60;
+const starterOrbs=['multi_stream','micro_spread','mini_homing'];
+// The same item ID buys the ship and orb mounts. Their XP still advances independently.
+const isWeapon=id=>weapon(PRIMARY_WEAPONS,id)||weapon(SECONDARY_WEAPONS,id);
+function bankFor(record){
+    const bank=record?.economy;
+    const balance=Number.isSafeInteger(bank?.balance)&&bank.balance>=0?bank.balance:startingScrap;
+    const ids=new Set(Array.isArray(bank?.owned)?bank.owned.filter(id=>typeof id==='string'):[]);
+    if(record&&!bank){
+        // Pilots who flew before the economy keep their trained weapons and deployed kit.
+        const kit=record.loadout;
+        for(const id of [kit?.primary,kit?.secondary,...(Array.isArray(kit?.orbs)?kit.orbs:[])]){
+            if(isWeapon(id))ids.add(id);
+        }
+        for(const [key,m] of Object.entries(record.training||{})){
+            const [mount,id,extra]=key.split(':');
+            if(extra!==undefined||!Number.isFinite(m?.xp)||m.xp<=0)continue;
+            if(mount==='ship'?isWeapon(id):mount==='orb'&&weapon(ORB_WEAPONS,id))ids.add(id);
+        }
+    }
+    return {balance,owned:[...ids]};
+}
+// Technology opens for purchase as the fleet advances. Capital spoils follow their own front.
+const gates=[
+    {total:3,name:'Advanced drives & targeting',ids:['grav_stab','solar_pulse_jet','comet','magnet_scav','weakpoint_ai','ophanim']},
+    {total:6,name:'Armor, shields & Archangel Swarm',ids:['swarm','valkyrie_gunship','phoenix_frame','basilica','phase_capacitor','reflector_grid','nimbus','hardpoint_pylons','solar_sails','sixfold']},
+    {total:10,name:'Reactors & exotic weapons',ids:['cryo_conduit','singularity_cell','choir','crescent','cherub']},
+    {capitals:2,name:'Divine & Relic designs'},
+    {total:15,name:'Experimental Redshift Drive'},
+    {capital:5,name:'Vesper Arc & Vesper Pinions',ids:['vesper_arc','vesper_plumes']},
+    {capital:11,name:'Reaper Cannon & Cathedral Hull',ids:['reaper','cathedral_hull']},
+    {capital:17,name:'Abyssal Reactor & Choir Resonator',ids:['abyssal','choir_engine']}
+];
+function gateFor(item){
+    const specific=gates.find(g=>g.ids?.includes(item.id));
+    if(specific)return specific;
+    if(item.rarity==='Transcendent')return gates.find(g=>g.total===15);
+    if(['Divine','Relic'].includes(item.rarity))return gates.find(g=>g.capitals===2);
+    if(!item.rarity||item.round<=1)return;
+    const total=item.slot==='ai'||item.slot==='thruster'?3:item.slot==='core'?10:6;
+    return gates.find(g=>g.total===total);
+}
+function gateLabel(gate){
+    return gate.capital?R.systems[gate.capital].name:gate.capitals?gate.capitals+' capitals':gate.total+' systems';
+}
+function available(gate,board,limit){
+    return gate.capital?R.held(board,R.systems[gate.capital]):
+        gate.capitals?limit.capitals>=gate.capitals:limit.total>=gate.total;
+}
 function validTraining(raw,forge,cap){
     const training={};
     for(const [key,value] of Object.entries(raw||{})){
@@ -42,13 +92,13 @@ window.IcarusGalaxy=class {
     }
     read(key){try{return JSON.parse(this.store?.getItem(key))}catch{return null}}
     save(key,data){try{this.store?.setItem(key,JSON.stringify(data))}catch{this.store=null}}
-    // Personal training stays in the browser. Solo campaigns have their own reset counter.
+    // Personal gear, scrap and training share a season. Solo maps have a separate reset counter.
     profile(slot){
         return this.read(slot)||this.profiles[slot];
     }
     masteryRows(board){
         const record=this.profile(trainingSlot(board.solo));
-        if(record?.cycle!==(board.solo?(board.cycle||0):board.season))return [];
+        if(record?.cycle!==cycleOf(board))return [];
         const {cap}=R.mastery(board);
         const trained=validTraining(record.training,this.g.forge,cap);
         return Object.entries(trained).map(([key,m])=>{
@@ -61,7 +111,23 @@ window.IcarusGalaxy=class {
                 remaining:m.level===cap?0:Math.ceil(rank+cost-m.xp)};
         }).sort((a,b)=>b.xp-a.xp);
     }
-    flush(force=false){
+    balance(board){
+        const record=this.profile(trainingSlot(board.solo));
+        return bankFor(record?.cycle===cycleOf(board)?record:null).balance;
+    }
+    technologies(board){
+        const limit=R.mastery(board);
+        return gates.map(gate=>({name:gate.name,goal:gateLabel(gate),ready:available(gate,board,limit)}));
+    }
+    lock(item){
+        if(!item?.cost)return '';
+        const gate=gateFor(item);
+        if(!gate)return '';
+        const {operation:op,player:p}=this.g;
+        const owned=item.slot==='paint'?p.unlockedLivery.paint.has(item.id):op.economy.owned.includes(item.id);
+        return owned||op.technology.has(gate)?'':gateLabel(gate).toUpperCase();
+    }
+    flush(force=false,economy=null){
         const {operation:op,player:p}=this.g;
         if(!op||!op.slot||!p||(!force&&!op.dirty))return;
         const previous=this.profile(op.slot);
@@ -74,7 +140,7 @@ window.IcarusGalaxy=class {
         for(const [key,m] of Object.entries(p.training)){
             if(m.xp>0)training[key]={xp:Math.max(m.xp,prior[key]?.xp||0),forge:prior[key]?.forge||m.forge};
         }
-        const record={cycle:op.cycle,training,loadout:op.loadout};
+        const record={cycle:op.cycle,training,loadout:op.loadout,economy:economy||current?.economy||op.economy};
         this.profiles[op.slot]=record;
         this.save(op.slot,record);
         op.dirty=false;op.lastSave=this.g.elapsed;
@@ -167,39 +233,100 @@ window.IcarusGalaxy=class {
         this.selected=s.id;
         this.close();
         this.g.startNewRun({system:s,mission,solo:this.board.solo,season:this.board.season,
-            limit:R.mastery(this.board),cycle:this.board.solo?(this.board.cycle||0):this.board.season,
+            limit:R.mastery(this.board),cycle:cycleOf(this.board),
             supply:R.supply(this.board,s),mega:getMegaBoss(s.bossId)});
     }
     rung(r){
         const op=this.g.operation;if(!op)return r;
         const boss=this.def(op.system),profile=R.missions[op.mission];
         const base=op.mega?boss.baseHp:Math.round(boss.baseHp*(1+(r.round-1)*.42));
-        // Keep both capital approaches viable for a single-sortie loadout.
+        // Severing both supply lines weakens a capital's hull.
         const siege=op.system.capital?(op.supply===2 ? .65 : .8):1;
         return {...r,boss,galactic:true,bossHp:Math.round(base*profile.hp*siege),
             hpScale:r.hpScale*profile.hp,fireScale:r.fireScale*(op.mission===1?1.2:1)};
     }
     equip(p){
-        p.unlockedPrimaries=new Set(Object.keys(PRIMARY_WEAPONS));
-        p.unlockedSecondaries=new Set(Object.keys(SECONDARY_WEAPONS));
         const op=this.g.operation;
         op.slot=trainingSlot(op.solo);
-        const saved=this.profile(op.slot);
-        if(saved?.cycle===op.cycle){
-            p.training=validTraining(saved.training,this.g.forge,op.limit.cap);
-            op.loadout=saved.loadout;
+        const previous=this.profile(op.slot);
+        const saved=previous?.cycle===op.cycle?previous:null;
+        p.training=validTraining(saved?.training,this.g.forge,op.limit.cap);
+        op.loadout=saved?.loadout;
+        // Keep the briefing's front and season even if a later map visit falls back to solo.
+        op.technology=new Set(gates.filter(gate=>available(gate,this.board,op.limit)));
+        op.economy=bankFor(saved);
+        this.g.scrap=op.economy.balance;
+        const owned=new Set(op.economy.owned);
+        const inventory=items=>new Set(items.filter(it=>!it.cost||owned.has(it.id)).map(it=>it.id));
+        p.unlockedPrimaries=inventory(Object.values(PRIMARY_WEAPONS));
+        p.unlockedSecondaries=inventory(Object.values(SECONDARY_WEAPONS));
+        p.unlockedModules={};
+        for(const [slot,items] of Object.entries(SHIP_MODULES)){
+            const set=p.unlockedModules[slot]=inventory(items);
+            const id=op.loadout?.modules?.[slot];
+            if(set.has(id))p.modules[slot]=id;
         }
-        if(weapon(PRIMARY_WEAPONS,op.loadout?.primary))p.primary.id=op.loadout.primary;
-        if(weapon(SECONDARY_WEAPONS,op.loadout?.secondary))p.secondary.id=op.loadout.secondary;
-        p.orbs=['multi_stream','flak','swarm'].map((fallback,i)=>{
+        if(p.unlockedPrimaries.has(op.loadout?.primary))p.primary.id=op.loadout.primary;
+        if(p.unlockedSecondaries.has(op.loadout?.secondary))p.secondary.id=op.loadout.secondary;
+        p.orbs=starterOrbs.map((fallback,i)=>{
             const id=op.loadout?.orbs?.[i];
-            return {weaponId:weapon(ORB_WEAPONS,id)?id:fallback,cooldown:i*.18};
+            const unlocked=p.unlockedPrimaries.has(id)||p.unlockedSecondaries.has(id);
+            return {weaponId:unlocked&&weapon(ORB_WEAPONS,id)?id:fallback,cooldown:i*.18};
         });
+        if(!saved?.economy)this.flush(true);
+    }
+    // Read the latest balance before every transaction, including purchases in a second tab.
+    currentBank(){
+        const op=this.g.operation,record=this.profile(op.slot);
+        if(record?.cycle>op.cycle)return null;
+        return record?.cycle===op.cycle?bankFor(record):op.economy;
+    }
+    spend(cost,item){
+        const g=this.g,op=g.operation;
+        if(g.state!=='hangar'||this.lock(item))return false;
+        const bank=this.currentBank();
+        if(!bank){g.showToast('War ended. Reopen the map.');return false}
+        // Cosmetics have their own permanent inventory. Repairs have no inventory entry.
+        const id=item?.id;
+        if(!id||!bank.owned.includes(id)){
+            if(bank.balance<cost){
+                g.scrap=bank.balance;
+                g.showToast('Need '+cost+' Solar Scrap.');
+                return false;
+            }
+            bank.balance-=cost;
+            if(id)bank.owned.push(id);
+        }
+        op.economy=bank;
+        g.scrap=bank.balance;
+        this.flush(true,bank);
+        return true;
+    }
+    salvage(){
+        const g=this.g,op=g.operation;
+        if(op?.receipt)return op.receipt.earned;
+        return op?.launchBalance==null?0:Math.max(0,Math.floor(g.scrap-op.launchBalance));
+    }
+    settle(won){
+        const g=this.g,op=g.operation;
+        if(!op||op.launchBalance==null)return;
+        if(op.receipt)return op.receipt;
+        const bank=this.currentBank(),earned=this.salvage();
+        const kept=bank?(won?earned:Math.floor(earned/2)):0;
+        op.receipt={earned,kept};
+        if(bank){
+            bank.balance+=kept;
+            g.scrap=bank.balance;
+            op.economy=bank;
+            this.flush(true,bank);
+        }
+        return op.receipt;
     }
     launch(event){
         const g=this.g,op=g.operation;
         const p=g.player;
-        op.loadout={primary:p.primary.id,secondary:p.secondary.id,orbs:p.orbs.map(o=>o.weaponId)};
+        op.launchBalance=g.scrap;
+        op.loadout={primary:p.primary.id,secondary:p.secondary.id,orbs:p.orbs.map(o=>o.weaponId),modules:{...p.modules}};
         this.flush(true);
         if(op.solo)return;
         if(!event.isTrusted){op.flight=Promise.resolve(null);return}
@@ -219,9 +346,9 @@ window.IcarusGalaxy=class {
     }
     async victory(){
         const g=this.g,op=g.operation,s=op.system;
-        this.flush(true);
+        const {kept}=this.settle(true);
         const points=g.score.toLocaleString();
-        let notice=s.name+' • '+points+' pts';
+        let notice=s.name+' • '+points+' pts • +'+kept+' scrap banked';
         this.record.mask|=1<<s.h;
         if(s.capital)this.record.capital=true;
         this.save(medalKey,this.record);

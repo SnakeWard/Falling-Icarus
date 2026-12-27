@@ -14,7 +14,29 @@ On your first flight, choose who steers and who fires: you, the autopilot or a m
 
 Select **Galactic War** on the title screen and choose a difficulty. Explore a front, pick an orbit, survey the planet and prepare your ship. Drag and pinch or use the zoom buttons, mouse wheel and system picker. Each of the 18 systems pairs a battlefield with a flagship. Win a sortie to advance along the highlighted routes. Capture either relay to open the capital. Capturing both further weakens its hull and removes the rotating shield reinforcements.
 
-Your first sortie starts with level-one weapons and three orbs. Your last deployed weapons, individual XP and Forge choices carry across missions, retries and difficulty changes in this browser. Ship and orb mastery stay separate. Each Foundry variant trains independently. A defeat keeps earned XP. Hull upgrades, buffs and scrap still reset each sortie.
+You start with level-one weapons, basic modules and three orbs armed with Multi-Stream Bolts, Spread Shot and Homing Missiles. Your last deployed weapons, modules, orb loadout, XP and Forge choices carry across missions, retries and difficulty changes in this browser. Ship and orb mastery stay separate. Each Foundry variant trains independently. Defeat preserves earned XP. Temporary combat buffs expire after each sortie.
+
+### Solar Scrap and equipment
+
+Each season starts with **60 Solar Scrap**. The map and hangar show your bank. The flight HUD shows only the scrap collected on that sortie. Victory deposits the full haul including the flagship bounty. Defeat deposits half of your haul, rounded down. For example, starting with 40 banked and collecting 21 more leaves you with 50 after a defeat. Abandoning a flight forfeits its unbanked haul. Previous deposits stay safe.
+
+Select the **scrap balance** on the map to see the technology milestones. Liberating territory opens gear for purchase. The War Foundry always stocks eligible designs without round restrictions or rerolls. You can also buy equipment in its regular hangar tab. Purchases save immediately, even if you change destinations before launch. One weapon purchase covers the ship and every compatible orb.
+
+| Territory held | Gear available to buy |
+| --- | --- |
+| Starting front | Standard weapons, starter Foundry designs and cosmetics |
+| 3 systems | Advanced thrusters and targeting chips |
+| 6 systems | Advanced shields, hulls, wings and Archangel Swarm |
+| 10 systems | Advanced cores, Lunar Crescent Cannon and Cherub Hunter Orbs |
+| 15 systems | Redshift Drive |
+| Any 2 capitals | Divine and Relic designs including Judgment Cannon and Omega Lance |
+| Crown of Dawn | Vesper Arc and Vesper Pinions |
+| Throne of Iron | Reaper Cannon and Cathedral Hull |
+| Choir Eternal | Abyssal Reactor and Choir Resonator |
+
+Each capital unlocks its own designs regardless of capture order. At the next 28-day season, the bank returns to 60 and combat purchases reset. The solo campaign has a separate bank and resets when you restart its completed map. Cosmetics and service medals remain on the device. Pilots with an existing save keep the weapons they trained or last deployed in the current war.
+
+### Weapon mastery
 
 All pilots share the same mastery cap in the hosted war. Personal training lasts until the end of the 28-day season. Solo mastery is separate and lasts until you restart the completed solo campaign. When browser storage is unavailable, progress lasts only for the current session.
 
@@ -36,7 +58,7 @@ The hosted chart polls every 25 seconds while open. Each 28-day season rotates t
 
 Opening the file locally, or opening the map while the service is unavailable, starts a separate solo campaign. One victory secures a system. Solo progress stays on this browser and can be reset from the war log after all systems fall. No solo results upload later.
 
-The Worker uses a separate instance of the existing Hall binding for /api/galaxy. It validates the route, mission, difficulty, season, elapsed time and one-use credit. Combat results are reported by the client. Run **node test-galaxy.mjs** on Node 24 to verify persistence, credit and season rules with in-memory SQLite. Run `node test-galaxy-mastery.mjs` for weapon progression, Forge paths, campaign resets and save isolation.
+The Worker uses a separate instance of the existing Hall binding for /api/galaxy. It validates the route, mission, difficulty, season, elapsed time and one-use credit. Combat results are reported by the client. Run **node test-galaxy.mjs** on Node 24 to verify persistence, credit and season rules with in-memory SQLite. Run `node test-galaxy-mastery.mjs` for weapon progression, Forge paths, scrap payouts, purchase gates, campaign resets and save isolation.
 
 ## Celestial Forge
 

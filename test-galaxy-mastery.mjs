@@ -14,9 +14,9 @@ for(const file of ['engine/war-rules.js','engine/galaxy.js','engine/forge.js','v
     runInContext(read(file),scope);
 }
 const game=read('falling-icarus.html').split('<script>')[1].split('</script>')[0];
-const {R,Game,primary,secondary,orb,rankXP}=runInContext(game+`
+const {R,Game,primary,secondary,orb,rankXP,modules,foundry}=runInContext(game+`
     registerVendor(window.icarusCatalog);
-    ({R:IcarusWarRules,Game:FallingIcarusGame,primary:PRIMARY_WEAPONS,secondary:SECONDARY_WEAPONS,orb:ORB_WEAPONS,rankXP})
+    ({R:IcarusWarRules,Game:FallingIcarusGame,primary:PRIMARY_WEAPONS,secondary:SECONDARY_WEAPONS,orb:ORB_WEAPONS,rankXP,modules:SHIP_MODULES,foundry:FOUNDRY})
 `,scope);
 const start=Date.UTC(2026,0,5);
 const board=(ids,solo=false,time=start)=>{
@@ -40,7 +40,7 @@ function pilot(){
         elapsed:0,state:'playing',round:1,addFloatingText(){},sound:{playPowerup(){}},
         startNewRun(op){
             this.operation=op;
-            this.player={modules:{},livery:{},primary:{id:'gatling'},secondary:{id:'multi_stream'},training:{}};
+            this.player={modules:{},livery:{},unlockedLivery:{paint:new Set()},primary:{id:'gatling'},secondary:{id:'multi_stream'},training:{}};
             this.galaxy.equip(this.player);
             this.syncTraining();
         }
@@ -58,7 +58,19 @@ const deploy=(g,b)=>{
     c.prepare(R.systems.find(s=>R.open(b,s)),0);
 };
 const first=board([]),g=pilot();
+// Previous saves had mastery and a loadout, but no purchase records.
+localStorage.setItem('icarus-war-mastery-v1-shared',JSON.stringify({
+    cycle:first.season,training:{'ship:chain_lightning':{xp:7},'orb:crescent':{xp:17}},
+    loadout:{primary:'flak',orbs:['multi_stream','flak','swarm']}
+}));
 deploy(g,first);
+assert.equal(g.scrap,60);
+assert.ok(g.player.unlockedPrimaries.has('swarm'));
+assert.ok(g.player.unlockedSecondaries.has('chain_lightning'));
+assert.ok(g.player.unlockedPrimaries.has('crescent'));
+assert.equal(g.designLock(primary.crescent),'');
+assert.equal(g.player.primary.id,'flak');
+assert.equal(g.mastery('crescent',true).xp,17);
 g.player.primary.id='flak';
 g.player.secondary.id='chain_lightning';
 g.player.orbs[2].weaponId='crescent';
@@ -134,3 +146,104 @@ g.operation=null;g.round=1;assert.equal(g.masteryCap(),3);
 g.round=21;assert.equal(g.masteryCap(),9);
 g.war={};assert.equal(g.masteryCap(),Infinity);
 console.log('Galactic mastery passed • territory, ship and orb XP, Forge, variants, reset and isolation');
+
+slots.clear();
+const openHangar=b=>{
+    const game=pilot();
+    deploy(game,b);
+    game.state='hangar';
+    game.showToast=()=>{};
+    return game;
+};
+const launch=game=>{
+    game.state='playing';
+    game.galaxy.launch({isTrusted:false});
+};
+const design=id=>foundry.find(d=>d.id===id);
+const systems=n=>board(ids.slice(0,n));
+const initial=openHangar(first);
+assert.equal(initial.scrap,60);
+assert.equal(initial.player.orbs.length,3);
+assert.ok(initial.player.orbs.every(o=>initial.player.unlockedSecondaries.has(o.weaponId)));
+assert.ok(!initial.player.unlockedPrimaries.has('flak'));
+assert.ok(!initial.player.unlockedSecondaries.has('chain_lightning'));
+assert.ok(!initial.buyItem(design('reaper'),initial.player.unlockedPrimaries));
+assert.equal(initial.scrap,60);
+assert.ok(initial.buyItem(primary.flak,initial.player.unlockedPrimaries));
+assert.ok(initial.buyItem(orb.flak,initial.player.unlockedPrimaries));
+assert.equal(initial.scrap,15);
+assert.ok(!initial.buyItem(secondary.chain_lightning,initial.player.unlockedSecondaries));
+const flight=openHangar(first); // Leave the hangar before launching.
+assert.equal(flight.scrap,15);
+assert.ok(flight.player.unlockedPrimaries.has('flak'));
+launch(flight);
+flight.scrap+=53;
+flight.galaxy.flush(true);
+assert.equal(flight.galaxy.balance(first),15);
+assert.equal(flight.galaxy.settle(false).kept,26);
+assert.equal(flight.galaxy.settle(false).kept,26);
+assert.equal(flight.galaxy.balance(first),41);
+const win=openHangar(first);
+assert.ok(win.buyItem(design('pilgrim'),win.player.unlockedModules.hull));
+win.player.modules.hull='pilgrim';
+win.player.primary.id='flak';
+win.player.orbs[0].weaponId='flak';
+launch(win);
+win.scrap+=117;
+assert.equal(win.galaxy.settle(true).kept,117);
+assert.equal(win.galaxy.balance(first),128);
+const after=openHangar(first);
+assert.equal(after.player.modules.hull,'pilgrim');
+assert.equal(after.player.primary.id,'flak');
+assert.equal(after.player.orbs[0].weaponId,'flak');
+assert.equal(after.scrap,128);
+launch(after);
+assert.equal(after.galaxy.settle(false).kept,0);
+assert.equal(after.galaxy.balance(first),128);
+// Overlapping flights credit only their own haul, without undoing a purchase.
+const concurrent=openHangar(first),buyer=openHangar(first),other=openHangar(first);
+launch(concurrent);
+assert.ok(buyer.buyItem(secondary.chain_lightning,buyer.player.unlockedSecondaries));
+assert.ok(other.buyItem(secondary.chain_lightning,other.player.unlockedSecondaries));
+concurrent.scrap+=12;
+concurrent.galaxy.flush(true);
+concurrent.galaxy.settle(true);
+assert.equal(concurrent.galaxy.balance(first),100);
+assert.ok(openHangar(first).player.unlockedSecondaries.has('chain_lightning'));
+assert.equal(openHangar(board([],true)).scrap,60);
+for(const [n,item] of [[3,modules.ai.find(m=>m.id==='ophanim')],[3,modules.thruster.find(m=>m.id==='grav_stab')],
+    [6,design('covenant_ward')],[6,modules.hull.find(m=>m.id==='basilica')],[6,orb.swarm],
+    [10,primary.crescent],[10,design('guidance_core')],[15,design('redshift')]]){
+    assert.equal(openHangar(systems(n-1)).designLock(item),n+' SYSTEMS');
+    assert.equal(openHangar(systems(n)).designLock(item),'');
+}
+for(const [capital,gear] of [[5,['vesper_arc','vesper_plumes']],[11,['reaper','cathedral_hull']],[17,['abyssal','choir_engine']]]){
+    const secured=openHangar(board([...ids.slice(0,9),capital]));
+    const elsewhere=openHangar(board([...ids.slice(0,9),(capital+6)%18]));
+    for(const id of gear){
+        assert.equal(elsewhere.designLock(design(id)),R.systems[capital].name.toUpperCase());
+        assert.ok(!elsewhere.foundryPool().includes(design(id)));
+        assert.ok(secured.foundryPool().includes(design(id)));
+        assert.equal(secured.designLock(design(id)),'');
+    }
+}
+const lastFront=openHangar(board([...ids.slice(0,14),5,11,17]));
+for(const item of foundry)assert.equal(lastFront.designLock(item),'',item.name);
+for(const id of ['omega_lance','judgment']){
+    assert.equal(openHangar(board([...ids,5])).designLock(design(id)),'2 CAPITALS');
+    assert.equal(openHangar(board([...ids.slice(0,6),5,11])).designLock(design(id)),'');
+}
+const stale=openHangar(first);launch(stale);
+const reset=openHangar(next);
+assert.equal(reset.scrap,60);
+assert.ok(!reset.player.unlockedModules.hull.has('pilgrim')&&!reset.player.unlockedPrimaries.has('flak'));
+stale.scrap+=500;stale.galaxy.settle(true);assert.equal(openHangar(next).scrap,60);
+const personal=openHangar(board([],true));
+assert.ok(personal.buyItem(primary.flak,personal.player.unlockedPrimaries));
+launch(personal);personal.scrap+=74;personal.galaxy.settle(true);
+assert.equal(personal.galaxy.balance(personal.galaxy.solo),89);
+personal.galaxy.solo.points.fill(100);personal.galaxy.renew();
+const restarted=openHangar(personal.galaxy.solo);
+assert.equal(restarted.scrap,60);
+assert.ok(!restarted.player.unlockedPrimaries.has('flak'));
+console.log('Galactic economy passed • migration, gates, purchasing, settlement, storage and resets');
