@@ -201,6 +201,16 @@ function assemble(img,plan,large,effects){
             a.parts.push({image:detach(right),joint,side:1});
         }
     }
+    if(!large){
+        for(const part of a.parts){
+            if(!part.joint)continue;
+            const shadow=layer();
+            shadow.drawImage(part.image,0,0,420,h);
+            shadow.globalCompositeOperation='source-in';
+            shadow.fillStyle='#050413';shadow.fillRect(0,0,420,h);
+            part.shadow=shadow.canvas;
+        }
+    }
     // Pre-mask burn patterns to the surviving metal on each individual
     // plate. This also keeps the glowing fractures out of empty space.
     a.wounds=[];
@@ -275,6 +285,13 @@ function paint(c,a,state){
             c.translate(plan.x,plan.y);
             c.rotate(speed*((still?0:clock)+open*2.7+hot*.7));
             c.translate(-plan.x,-plan.y);
+        }
+        if(state.key&&a.parts[i].shadow){
+            const length=6+open*9+kick*4;
+            c.save();c.globalCompositeOperation='source-atop';
+            c.globalAlpha=.33+state.key.high*.34;
+            c.drawImage(a.parts[i].shadow,-length*Math.cos(state.key.angle),-length*Math.sin(state.key.angle),420,h);
+            c.restore();
         }
         c.drawImage(image,0,0,420,h);
         if(j?.lit){
@@ -376,13 +393,15 @@ class Flagships{
         }
     }
     fire(b,time){this.shots.set(b,time)}
-    drawBay(c,b,h,open,time,still){
+    drawBay(c,b,h,open,time,still,angle=0){
         const id=b.archetype.id,m=this.models.get(id);
         if(!m)return false;
         const pod=m.bay??=bayArt(m.img,m.plan,id);
         const launch=h.charge&&h.launch;
         const age=time-(this.shots.get(h)??-Infinity);
         const recoil=still?0:clamp(1-age/.18);
+        const dst=c;
+        if(this.lighting)c=this.lighting.start(72,54);
         c.drawImage(pod.base,-18,-18,36,36);
         if(!launch)c.drawImage(pod.gun,-18,-18+2*open-4*recoil,36,36);
         for(let s=-1;s<=1;s+=2){
@@ -394,6 +413,7 @@ class Flagships{
             flare(c,tint,0,0,13,h.hitFlash?1:.9*open+.5*(h.vent||0));
             flare(c,tint,0,13,10,recoil);
         }
+        this.lighting?.finish(dst,c,h,54,angle);
         return true;
     }
     portrait(id){
@@ -441,7 +461,9 @@ class Flagships{
         const buffer=this.buffer??=surface(400);
         buffer.clearRect(0,0,400,400);
         buffer.save();buffer.translate(200,200);buffer.scale(.71,.71);
+        s.key=this.lighting?.sample(b);
         paint(buffer,a,s);buffer.restore();
+        this.lighting?.shade(buffer,b,s.key);
         buffer.save();buffer.globalCompositeOperation='source-atop';
         if(b.chillTimer>0){
             buffer.fillStyle='rgba(93,220,255,.44)';buffer.fillRect(0,0,400,400);

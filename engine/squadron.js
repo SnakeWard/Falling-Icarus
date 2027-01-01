@@ -196,6 +196,7 @@ window.IcarusSquadron=class {
                 if(g.logbook)g.logbook.source=null;
                 a.wait=heavy?2.45:.58-.13*this.pressure;
             }
+            g.lighting?.flash(a.x,a.y-12,color,72,.6,.14);
             a.stats.actions++;
         }
     }
@@ -207,7 +208,12 @@ window.IcarusSquadron=class {
     draw(c){
         if(this.g.state!=='playing')return;
         for(const a of this.active){
-            c.save();c.translate(a.x,a.y);c.scale(.84,.84);paint(c,a.pilot,this.g.elapsed);c.restore();
+            c.save();c.translate(a.x,a.y);c.scale(.84,.84);
+            const lights=this.g.lighting;
+            const layer=lights?lights.start(72,48):c;
+            paint(layer,a.pilot,this.g.elapsed);
+            lights?.finish(c,layer,a,48);
+            c.restore();
         }
     }
     report(el){

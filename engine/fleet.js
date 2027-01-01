@@ -209,12 +209,25 @@ function assemble(id,img,inspection){
     }
     return art;
 }
-function heavy(c,a,t,p,k,flash,still){
+// Response time, bank angle and joint travel vary with airframe mass.
+// Flight and fire act on the same hinges. Never move the gameplay origin.
+const response={
+    drone:[12,.31,1],raider:[9,.23,.82],heavy:[4.2,.125,.67],
+    seeker:[8,.28,1],weaver:[11,.35,1.2],lancer:[8,.17,.77],
+    oracle:[5,.09,.6],reaper:[10,.37,1.04],warden:[6,.19,.84]
+};
+const level={bank:0,thrust:0,brake:0,flex:0};
+function pose(id,bank,speed,brake,time){
+    const [,roll,range]=response[id];
+    return {bank:bank*roll,thrust:speed,brake,
+        flex:range*(.14*speed-.095*brake+.034*Math.sin(time*3.1))};
+}
+function heavy(c,a,t,p,k,flash,still,age,m){
     for(const x of [130,290]){
-        glow(c,a.light,x,10,48,still?46:48+7*Math.sin(t*14),.82);
+        glow(c,a.light,x,10,48,still?46:48+48*m.thrust+7*Math.sin(t*14),.82);
     }
     // The shutters expose recessed vents and slide rails as they open.
-    const slide=15*p;
+    const slide=15*p+9*m.brake;
     if(a.light){
         c.fillStyle='#120e12';
         for(const x of [56,304]){
@@ -226,19 +239,19 @@ function heavy(c,a,t,p,k,flash,still){
         c.fillRect(194,249,32,83);
     }
     c.drawImage(a.body,0,0,420,384);
-    c.drawImage(a.left,-slide,-5*p-4*k,420,384);
-    c.drawImage(a.right,slide,-5*p-4*k,420,384);
+    c.drawImage(a.left,-slide,-5*p-4*k+39*m.bank,420,384);
+    c.drawImage(a.right,slide,-5*p-4*k-39*m.bank,420,384);
     const travel=10*p-27*k;
     c.drawImage(a.barrel,0,travel,420,384);
     glow(c,a.light,210,145,135,154,.20+.46*p);
     glow(c,a.light,210,370+travel,80+60*flash,70+148*flash,p*.96+flash);
 }
-function reaper(c,a,t,p,k,flash,still){
-    const breath=still?0:Math.sin(t*2.4)*.021;
+function reaper(c,a,t,p,k,flash,still,age,m){
+    const breath=still?0:Math.sin(t*2.4)*.021-m.flex*.77;
     for(let side=-1;side<=1;side+=2){
         const x=210+side*101;
         const jet=still?50:58+9*Math.sin(t*18+side);
-        glow(c,a.light,210+side*44,-4,32,jet+35*p,.86);
+        glow(c,a.light,210+side*44,-4,32,jet+35*p+66*m.thrust,.86);
         c.save();c.translate(x,98);c.rotate(-side*(.105*p+breath-.055*k));c.translate(-x,-98);
         c.drawImage(side<0?a.left:a.right,0,0,420,420);
         glow(c,a.light,210+side*175,217,60,260,.14+.62*p);
@@ -249,12 +262,12 @@ function reaper(c,a,t,p,k,flash,still){
     glow(c,a.light,210,184,66,234,.18+.36*p);
     glow(c,a.light,210,370,80,148,flash);
 }
-function oracle(c,a,t,p,k,flash,still){
+function oracle(c,a,t,p,k,flash,still,age,m){
     c.translate(210,204);
-    const spin=still?0:t*.17;
+    const spin=still?0:t*.17+m.bank*3.6;
     c.save();c.rotate(spin);c.drawImage(a.body,-210,-204,420,408);c.restore();
     c.save();c.rotate(-spin*2.4-p*.47+.14*k);c.drawImage(a.iris,-210,-204,420,408);c.restore();
-    c.drawImage(a.eye,-210,-204,420,408);
+    c.translate(-98*m.bank,5*m.thrust);c.drawImage(a.eye,-210,-204,420,408);
     if(!a.light)return;
     const r=18-13*p+6*k+(still?0:1.7*Math.sin(t*2));
     glow(c,a.light,0,0,180,180,.17+p*.66);
@@ -272,11 +285,11 @@ function joint(c,piece,height,x,y,angle,lift=0){
     c.drawImage(piece,-x,-y-lift,420,height);
     c.restore();
 }
-function drone(c,a,t,p,k,flash,still){
-    const sweep=(still?0:.014*Math.sin(t*3))+.105*p-.038*k;
+function drone(c,a,t,p,k,flash,still,age,m){
+    const sweep=(still?0:.014*Math.sin(t*3))+.105*p-.038*k+m.flex;
     for(let s=-1;s<=1;s+=2){
-        glow(c,a.light,210+s*57,6,60,58+34*p,.8);
-        joint(c,s<0?a.left:a.right,420,210+s*83,185,-s*sweep);
+        glow(c,a.light,210+s*57,6,60,58+34*p+62*m.thrust,.8);
+        joint(c,s<0?a.left:a.right,420,210+s*83,185,-s*sweep+.21*m.bank);
     }
     c.drawImage(a.body,0,0,420,420);
     joint(c,a.core,420,210,184,still?0:t*.62+p*1.32);
@@ -284,15 +297,15 @@ function drone(c,a,t,p,k,flash,still){
     glow(c,a.light,210,300,40,195,p*p*.72);
     glow(c,a.light,210,407,84,102+68*flash,p*.52+flash);
 }
-function raider(c,a,t,p,k,flash,still){
+function raider(c,a,t,p,k,flash,still,age,m){
     c.drawImage(a.body,0,0,420,420);
     glow(c,a.light,210,141,128,154,.27+.66*p);
     for(let s=-1;s<=1;s+=2){
         const x=210+s*84;
         c.save();
         c.translate(x,146);
-        c.rotate(-s*(.078*p-.033*k));
-        c.translate(-x,-146-13*k);
+        c.rotate(-s*(.078*p-.033*k-.56*m.flex)+m.bank*.21);
+        c.translate(-x,-146-13*k+48*s*m.bank);
         const muzzle=210+s*142;
         c.drawImage(s<0?a.left:a.right,0,0,420,420);
         glow(c,a.light,muzzle,267,58,232,.17+.65*p);
@@ -317,23 +330,23 @@ function payload(c,tile,height,age,stroke){
     c.drawImage(tile,0,stroke*(eject?fraction:fraction-1),420,height);
     c.restore();
 }
-function seeker(c,a,t,p,k,flash,still,age){
-    const spread=.107*p+.042*k;
+function seeker(c,a,t,p,k,flash,still,age,m){
+    const spread=.107*p+.042*k-m.flex*.71;
     c.drawImage(a.body,0,0,420,420);
     payload(c,a.missile,420,age,54);
     for(let s=-1;s<=1;s+=2){
-        joint(c,s<0?a.left:a.right,420,210+s*116,136,-s*spread);
+        joint(c,s<0?a.left:a.right,420,210+s*116,136,-s*spread+.22*m.bank);
         glow(c,a.light,210+s*116,136,50,50,.2+p*.76);
     }
     glow(c,a.light,210,151,94,94,.25+p*.63);
     glow(c,a.light,210,339,89,168,p*.62+flash);
 }
-function weaver(c,a,t,p,k,flash,still){
+function weaver(c,a,t,p,k,flash,still,age,m){
     const pulse=still?0:Math.sin(t*3.4)*.046;
     for(let s=-1;s<=1;s+=2){
         // Separate banks open in opposite directions from the waist.
-        const top=pulse+.113*p-.057*k;
-        const low=pulse*.75+.16*p-.095*k;
+        const top=pulse+.113*p-.057*k+m.flex-s*m.bank*.21;
+        const low=pulse*.75+.16*p-.095*k+m.flex*.8+s*m.bank*.19;
         joint(c,s<0?a.left:a.right,280,210+s*46,131,-s*top);
         joint(c,s<0?a.lowerL:a.lowerR,280,210+s*46,159,s*low);
         glow(c,a.light,210+s*122,86-86*top,152,109,.1+clamp(2*p)*.55);
@@ -343,9 +356,9 @@ function weaver(c,a,t,p,k,flash,still){
     glow(c,a.light,210,144,51,202,.16+.48*p);
     glow(c,a.light,210,246,109,151,flash);
 }
-function lancer(c,a,t,p,k,flash){
+function lancer(c,a,t,p,k,flash,still,age,m){
     for(let s=-1;s<=1;s+=2){
-        joint(c,s<0?a.left:a.right,420,210+s*84,88,-s*(p*.145-k*.08));
+        joint(c,s<0?a.left:a.right,420,210+s*84,88,-s*(p*.145-k*.08-m.flex));
     }
     if(a.light){
         c.fillStyle='#291f16';c.fillRect(203,157,14,217);
@@ -363,11 +376,11 @@ function lancer(c,a,t,p,k,flash){
     }
     glow(c,a.light,210,402-24*k,67+57*flash,126+157*flash,p*p*.83+flash);
 }
-function warden(c,a,t,p,k,flash,still,age){
+function warden(c,a,t,p,k,flash,still,age,m){
     c.drawImage(a.body,0,0,420,280);
     payload(c,a.mine,280,age,62);
     for(let s=-1;s<=1;s+=2){
-        joint(c,s<0?a.left:a.right,280,210+s*59,213,-s*(.45*p+.075*k));
+        joint(c,s<0?a.left:a.right,280,210+s*59,213,-s*(.45*p+.075*k+m.flex)+.29*m.bank);
         glow(c,a.light,210+s*179,112,43,155,.19+.52*p);
     }
     glow(c,a.light,210,213+28*k,143,142,.75*p+flash);
@@ -378,6 +391,7 @@ class IcarusFleet{
         this.game=game;
         this.models=new Map();
         this.shots=new WeakMap();
+        this.flight=new WeakMap();
         this.hits=new WeakMap();
         this.panel=document.getElementById('fleet-intel');
         this.bind();
@@ -409,6 +423,32 @@ class IcarusFleet{
         }
         return clamp(1-e.fireCooldown/.65);
     }
+    movement(e,now,still){
+        if(still)return level;
+        const [rate]=response[e.type];
+        let q=this.flight.get(e);
+        if(!q||now<q.t||now-q.t>.35){
+            q={x:e.x,y:e.y,t:now,bank:0,speed:0,brake:0};
+            this.flight.set(e,q);
+        }
+        const dt=now-q.t;
+        if(dt>0){
+            const dx=(e.x-q.x)/dt,dy=(e.y-q.y)/dt;
+            const vx=Number.isFinite(dx)?dx:e.vx||0,vy=Number.isFinite(dy)?dy:e.vy||0;
+            const speed=clamp(Math.hypot(vx,vy)/240);
+            const alpha=1-Math.exp(-dt*rate);
+            const turn=Math.tanh(vx/132);
+            const brake=clamp((q.speed-speed)*2.1+Math.max(0,-vy)/270+Math.abs(turn-q.bank)*.36);
+            q.brake+=(brake-q.brake)*alpha;
+            q.speed+=(speed-q.speed)*alpha;
+            q.bank+=(turn-q.bank)*alpha;
+            q.x=e.x;q.y=e.y;q.t=now;
+        }
+        // During a Lancer lock the bore stays exactly over its telegraph.
+        if(e.charging)return level;
+        const hold=e.chillTimer>0?.42:1;
+        return pose(e.type,-q.bank*hold,q.speed*hold,q.brake*hold,now+(e.phase||0));
+    }
     draw(c,e,now,reduced){
         const model=this.models.get(e.type);
         if(!model)return false;
@@ -416,23 +456,51 @@ class IcarusFleet{
         const age=now-(this.shots.get(e)??-Infinity);
         const hit=now-(this.hits.get(e)??-Infinity);
         const scale=e.radius*spec.span/420;
+        const motion=this.movement(e,now,reduced);
+        const lights=this.game.lighting,dst=c;
         c.save();c.scale(scale,scale);
+        if(lights&&!lights.lean)c=lights.start(112,620);
         const time=now+(e.phase||0)*.11,charge=this.readiness(e);
-        this.render(c,e.type,e.chillTimer>0?art.frost:art,time,charge,age,reduced);
+        this.render(c,e.type,e.chillTimer>0?art.frost:art,time,charge,age,reduced,motion,lights?.lean?e:null);
         if(hit<.11&&!reduced){
             c.globalAlpha*=.52*clamp(1-hit/.11);
-            this.render(c,e.type,art.flash,time,charge,age,false);
+            this.render(c,e.type,art.flash,time,charge,age,false,motion);
         }
-        c.restore();
+        if(lights&&!lights.lean)lights.finish(dst,c,e,620);
+        dst.restore();
         return true;
     }
-    render(c,id,art,time,charge,age,still){
+    render(c,id,art,time,charge,age,still,motion=level,reflect=null){
         // Let the same plates settle after the actual shot, even when the
         // next cooldown is randomized, or the attacker is a diving escort.
         const power=Math.max(smooth(charge),1-smooth(clamp(age/.32)));
         const kick=clamp(age/.04)*clamp(1-(age-.04)/.23)**2;
-        c.save();c.translate(-210,-specs[id].height/2);
-        paint[id](c,art,time,still?0:power,still?0:kick,still?0:clamp(1-age/.155),still,still?Infinity:age);
+        c.save();
+        if(motion.bank){
+            c.rotate(motion.bank);
+            c.scale(1-.43*Math.abs(motion.bank),1);
+        }
+        c.translate(-210,-specs[id].height/2);
+        if(motion.thrust>.04&&art.light&&id!=='oracle'){
+            // Paired steering jets flare on the outside of a turn.
+            for(const side of [-1,1]){
+                const x=210+side*(id==='heavy'?80:id==='weaver'?67:48);
+                const power=clamp(motion.thrust+side*motion.bank);
+                glow(c,art.light,x,14-25*power,35+18*power,72+92*power,power*.88);
+            }
+        }
+        if(reflect&&id==='oracle')c.save();
+        paint[id](c,art,time,still?0:power,still?0:kick,still?0:clamp(1-age/.155),still,still?Infinity:age,motion);
+        if(reflect){
+            let roll=motion.bank;
+            if(id==='oracle'){
+                c.restore();
+                const spin=still?0:time*.17+motion.bank*3.6;
+                c.translate(210,204);c.rotate(spin);c.translate(-210,-204);
+                roll+=spin%TAU;
+            }
+            this.game.lighting.reflect(c,reflect,art.body,specs[id].height,roll);
+        }
         if(still)glow(c,art.light,210,specs[id].height/2,148,170,.66*power);
         c.restore();
     }
@@ -546,7 +614,9 @@ class IcarusFleet{
             if(specs[id]){
                 const scale=specs[id].inspectionScale??1.42;
                 c.save();c.translate(400,400);c.scale(scale,scale);
-                this.render(c,id,art,this.clock,charge,age<0?Infinity:age,false);
+                const turn=Math.sin(this.clock*1.85),speed=.53+.42*Math.cos(this.clock*1.85);
+                const motion=pose(id,turn*.74,speed,1-speed,this.clock);
+                this.render(c,id,art,this.clock,charge,age<0?Infinity:age,false,motion);
                 c.restore();
             }else this.commanders.preview(c,art,id,this.phase,this.clock);
             if(!this.paused)this.frame=requestAnimationFrame(draw);
