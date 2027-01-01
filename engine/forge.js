@@ -74,6 +74,7 @@
             this.panel.onclose=()=>{
                 game.lastTime=performance.now();
                 game.resetControlInput();
+                if(game.rival?.live)game.syncMusicState();
                 if(game.state==='hangar')game.refreshHangarUI();
             };
         }
@@ -107,6 +108,7 @@
             document.getElementById('forge-duration').textContent=g.operation
                 ?(g.operation.solo?'this solo campaign':'this Galactic War season'):'this run';
             this.panel.showModal();
+            if(g.rival?.live)g.syncMusicState();
         }
         render(){
             const list=this.panel.querySelector('[data-list]');

@@ -19,6 +19,11 @@
         #ace-flight {--ace:#ff6177;position:absolute;inset:0;pointer-events:none;z-index:23;
             font:600 11px/1.3 Inter,system-ui,sans-serif;color:#ffefde}
         #ace-flight.shadow {--ace:#c09aff}
+        #ace-flight.evolved .ace-readout{background:linear-gradient(115deg,#24124af5,#070c1af5 65%);border-color:#b99bff87}
+        #ace-flight.evolved .ace-crest {color:#dec4ff;filter:drop-shadow(0 0 6px #b597ffbc)}
+        #ace-flight.departing .ace-bottom,#ace-flight.departing .ace-kit{display:none}
+        #ace-flight.departing .ace-hull i{background:linear-gradient(90deg,#e6321e,#ffb943)}
+        #ace-flight [data-read=clock]{color:#ffdda4;font-variant-numeric:tabular-nums}
         .ace-duel #manual-controls,.ace-duel #sector-rule {display:none}
         .ace-duel #graphics-meter{bottom:88px}
         #canvas-stage.ace-duel #toast-box{top:69px;bottom:auto;font-size:10px}
@@ -1189,7 +1194,7 @@
                     <div class="ace-data">
                         <div><b data-read="name"></b><span data-read="level"></span></div>
                         <div class="ace-hull"><i data-read="bar"></i></div>
-                        <div><span data-read="phase"></span><span>Speed <b data-read="speed"></b></span></div>
+                        <div><span data-read="phase"></span><span><b data-read="clock"></b> · <b data-read="speed"></b></span></div>
                     </div>
                     <button type="button" class="ace-kit" aria-label="Open loadout"><span>⚙</span>Loadout</button>
                 </div>
@@ -1455,7 +1460,7 @@
                     Tap <b>A</b> or <b>D</b> to dodge. Double tap for a barrel roll.<br>
                     With Azrael behind you, tap <b>AD</b> or <b>DA</b> for a Split S. Alternate four more taps as the marker hits gold to complete Scissors.<br>
                     <b>WW</b> fires the afterburner. With Azrael behind, tap <b>WW</b> again to loop or hold <b>S</b> to brake.<br>
-                    Get behind him and fire until he retreats at 10% hull. Purple phases block all damage.
+                    Survive <b>1:50</b>. His overdrive burns through his hull. Fire from behind to overload his guns and force earlier phase shifts. Purple phases block shots. He breaks off at 10% hull.
                 </div>
                 <div class="flex flex-col gap-2.5 w-full max-w-xs">
                     <button id="btn-resume" type="button" class="arcade-btn-primary py-3 rounded-xl font-display text-sm font-extrabold text-slate-950">
@@ -2646,7 +2651,8 @@
                     boss: this.bossMusic,
                     mega: this.megaMusic,
                     omega: this.omegaMusic,
-                    repose: this.reposeMusic
+                    repose: this.reposeMusic,
+                    duel: new Audio()
                 };
                 this.deathCues=['death-last-transmission','death-last-bell','death-seraph-fall','death-space-between'];
                 for(const key of this.deathCues)this.musicTracks[key]=new Audio(key+'.mp3');
@@ -2660,6 +2666,36 @@
                     if (!track) continue;
                     track.loop = !this.deathCues.some(key=>this.musicTracks[key]===track);
                     track.volume = this.musicVolume;
+                }
+                // One reusable deck. Fetch only the next duel, independently of
+                // the formation playlists and the four shuffled death cues.
+                const duel=this.musicTracks.duel;
+                duel.loop=false;
+                duel.preservesPitch=true;
+                duel.addEventListener('loadedmetadata',()=>{
+                    if(Number.isFinite(duel.duration)&&duel.duration>0)
+                        duel.playbackRate=duel.duration/this.duelLength;
+                });
+            }
+
+            prepareDuel(file,length){
+                const track=this.musicTracks.duel;
+                this.duelLength=length;
+                if(track.getAttribute('src')!==file||track.error){
+                    track.preload='auto';
+                    track.src=file;
+                }
+            }
+
+            syncDuel(clock){
+                const t=this.musicTracks.duel;
+                if(this.musicKind!=='duel'||!this.musicActive||t.readyState<1||!Number.isFinite(t.duration))return;
+                // A late download or a suspended tab must not move the encounter.
+                const expected=t.duration*clock/this.duelLength;
+                if(!t.paused&&clock>.1){
+                    const tolerance=this.duelSynced?.4:.085;
+                    if(Math.abs(t.currentTime-expected)>tolerance)t.currentTime=expected;
+                    this.duelSynced=true;
                 }
             }
 
@@ -2696,6 +2732,8 @@
             setMusicKind(kind, restart = false) {
                 if (!Object.prototype.hasOwnProperty.call(this.musicTracks, kind)) return;
                 const changed = this.musicKind !== kind;
+                if(changed&&this.musicKind==='duel')this.musicTracks.duel.pause();
+                if(kind==='duel'&&(changed||restart))this.duelSynced=false;
                 this.musicKind = kind;
                 this.pendingRestart = restart || (changed && kind !== 'level');
                 this.playToken = (this.playToken || 0) + 1;
@@ -2742,7 +2780,7 @@
                 const restart = !!this.pendingRestart;
                 this.pendingRestart = false;
                 // A muted cinematic keeps its playhead in sync. Never loop a short cue.
-                if(this.deathCues.includes(this.musicKind)){
+                if(this.musicKind==='duel'||this.deathCues.includes(this.musicKind)){
                     this.setSynthBed(false);
                     for(const track of tracks)if(track!==target || !active)track.pause();
                     if(!active)return;
@@ -5166,7 +5204,7 @@
 
             syncMusicState() {
                 const active = this.state === 'playing' || this.state === 'hangar' || this.state === 'cinematic';
-                this.sound.setMusicActive(active);
+                this.sound.setMusicActive(active&&!(this.rival?.live&&this.forge?.panel.open));
             }
 
             syncManualControls() {
@@ -5298,6 +5336,7 @@
 
                 // Launch Next Round from Hangar
                 this.dom.btnLaunchRound.addEventListener('click', event => {
+                    this.rival?.preload({clearedRound:this.war?5:this.round});
                     this.sound.armTracks();
                     this.sound.playPowerup(true);
                     this.dom.screenHangar.classList.add('hidden');
@@ -8871,6 +8910,7 @@
                     hardpointTimes: b.hardpoints.map((_, i) => 0.58 + (i + 1) * (collapseStart - 0.72) / (b.hardpoints.length + 1)),
                     finalBlast: false
                 };
+                this.rival?.preload(this.bossDeath);
 
                 this.state = 'cinematic';
                 this.enemies = [];
@@ -10546,7 +10586,7 @@
                 this.relics?.tick(dt);
                 if(this.state!=='playing')return;
                 this.war?.tick(dt);
-                if(this.rival?.live){this.rival.tick(dt);return}
+                if(this.rival?.live){this.rival.tick(rawDt);return}
                 this.events?.update(dt);
                 if(this.state==='playing')this.terrain?.tick(dt);
                 if(this.state==='playing')this.director?.tick(dt);

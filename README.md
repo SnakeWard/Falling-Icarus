@@ -333,4 +333,21 @@ Touch controls use the same sequences. Autopilot handles reversals and lets you 
 
 Azrael matches your highest equipped weapon level, including orb weapons. He learns your dodge direction and favorite reversals across encounters in a run. Each 10% of hull lost increases his speed and triggers a purple phase shield. It lasts 1.5 seconds on the first encounter and gains half a second per return. He retreats at 10% hull. A new run resets his history.
 
-Run `node test-rival.mjs` to check encounter gates, maneuver timing, phase shields, escape and autopilot.
+**Survive for 1:50.** The countdown covers the first pass through Azrael's departure. His reactor burns through one segment of hull at a time. Concentrating fire on him forces earlier phase shifts and jams his wing guns for the rest of that segment. He can still fire his center gun. If you lose your ship, the duel ends immediately.
+
+| Level | Duel in the Heavens | Azrael's ship |
+| --- | --- | --- |
+| 5 | A Breath Before the Dive | Ashwing |
+| 10 | Black Halo | Thorn |
+| 15 | Black Halo II | Wraith |
+| 20 | Final Dual II | Herald |
+| 25 | Final Dual | Eclipse |
+| 30 | A Breath Before the Dive | Revenant |
+| 35 | Black Halo | Penumbra |
+| 40 | Black Halo II | Aphelion |
+
+After level 20, look for the rotating broken halos on Azrael's rebuilt wings. Expect lateral feints and wider salvos. Final Dual II plays only at level 20. The four regular duel tracks continue to rotate after level 40, starting with Final Dual at level 45.
+
+The browser fits each full track to the encounter with pitch preservation. Pausing or opening the Forge holds the duel and its music. Muting keeps the track in sync. The timer runs even when audio is unavailable.
+
+Run `node test-rival.mjs` to check encounter gates, maneuvers, phase shields, music selection, timing and evolved returns.

@@ -5,12 +5,18 @@
 const tau=Math.PI*2,clamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x));
 const mix=(a,b,t)=>a+(b-a)*t;
 function ease(t){t=clamp(t);return t*t*(3-2*t)}
+const DURATION=110, FINAL_BLAST=104.75;
+const breachPops=[100.4,101.7,102.55,103.58,104.32,FINAL_BLAST],escapePops=[104.45,105.82,107.26];
+const tracks=['duel-breath-before-the-dive.mp3','duel-black-halo.mp3','duel-black-halo-ii.mp3','duel-final-dual.mp3'];
 const variants=[
     ['Ashwing','nocturne','vespers','#ff455c','#ffbd89'],
     ['Thorn','bastion','citadel','#ff713c','#ffe8a3'],
     ['Wraith','argent','prism','#bb72ff','#a6ffff'],
     ['Herald','reliquary','sixfold','#eb3b86','#ffe08e'],
-    ['Eclipse','phoenix_frame','solar_feathers','#ff3047','#e2f5ff']
+    ['Eclipse','phoenix_frame','solar_feathers','#ff3047','#e2f5ff'],
+    ['Revenant','argent','swept_blades','#40eeed','#ffdc94'],
+    ['Penumbra','bastion','vespers','#bc80ff','#c9f9ff'],
+    ['Aphelion','phoenix_frame','prism','#ff963b','#f2d7ff']
 ];
 const keyMap={KeyA:'A',ArrowLeft:'A',KeyD:'D',ArrowRight:'D',KeyW:'W',ArrowUp:'W',KeyS:'S',ArrowDown:'S'};
 const stepNames={dodge:'Dodge',roll:'Barrel roll',split:'Split S',loop:'Full loop',brake:'Airbrake',scissors:'Scissors'};
@@ -47,6 +53,14 @@ class Rival {
         return ['Archangel','Seraphim'].includes(g.difficulty.name)&&d.clearedRound>0&&
             d.clearedRound%5===0&&(d.gauntletStage==null||d.gauntletFinal);
     }
+    preload(d){
+        if(!this.eligible(d))return;
+        const n=d.clearedRound;
+        // The level 20 special leaves the regular rotation in place for level 25.
+        const regularIndex=n/5-1-(n>20?1:0);
+        const file=n===20?'duel-final-dual-ii.mp3':tracks[regularIndex%tracks.length];
+        this.g.sound.prepareDuel(file,DURATION);
+    }
     reset(){
         this.stop();this.visits=0;this.bias=0;this.habit={};
     }
@@ -72,7 +86,16 @@ class Rival {
         this.pending=d;this.live=true;this.visits++;
         this.veteran=g.difficulty.name==='Seraphim';
         this.level=pilotLevel(g);this.phaseTime=1.5+.5*(this.visits-1);
-        this.skin=variants[(this.visits-1)%variants.length];
+        const round=d.clearedRound;
+        this.fall=round===20;
+        this.evolution=round>20?Math.min(4,round/5-4):0;
+        this.skin=variants[this.evolution?3+this.evolution:round/5-1];
+        this.panel.classList.toggle('evolved',!!this.evolution);
+        this.panel.classList.toggle('departing',false);
+        this.clearFire=false;this.pop=0;this.lost=false;this.wake=[];this.wakeAt=0;
+        this.deadline=this.fall?100:104;
+        this.burnAt=1.28;this.pressure=0;this.stripped=false;
+        this.audioCheck=0;
         this.bands=0;this.immune=0;this.clock=0;this.lap=0;this.flash=0;
         this.boost=this.charge=this.sHold=this.evade=this.human=0;
         this.roll=this.pitch=this.lift=this.yaw=0;
@@ -89,6 +112,8 @@ class Rival {
         g.particles=[];g.wingTrails=[];g.beamFlashes=[];g.lightningArcs=[];g.floatingTexts=[];
         p.vx=p.vy=p.bank=0;
         g.resetControlInput();
+        this.preload(d);
+        g.sound.setMusicKind('duel',true);
         g.state='playing';g.syncManualControls();
         this.enter('inbound');
         this.updateHud();g.updateHUD();
@@ -102,7 +127,8 @@ class Rival {
     get warp(){
         if(this.move?.kind==='brake')return .24;
         if(this.boost>0||this.move?.kind==='loop')return 24;
-        if(this.phase==='pass'||this.phase==='retreat')return 13;
+        if(this.phase==='retreat')return this.lost?.7:this.fall?6:2;
+        if(this.phase==='pass')return 13;
         return this.immune>0?9:4.8;
     }
     enter(phase){
@@ -125,25 +151,50 @@ class Rival {
         }
     }
     message(s,duration=.75){this.note=s;this.messageTime=duration}
-    hit(amount){
-        if(!this.live||this.immune>0||this.phase==='retreat'||this.phase==='inbound'||!(amount>0))return;
-        const g=this.g,e=this.ship,before=e.hp;
-        // Lock at the next tenth even on a railgun critical or a swarm
-        // landing in one simulation step. Never drop into normal enemy death.
+    // Each tenth of hull powers a fresh overdrive burn. The reactor fails
+    // on its own at the deadline, but good shooting can break a band early.
+    // Damage is immediate and saturates so even a full broadside stays playable.
+    damageBand(amount=0){
+        const e=this.ship,g=this.g,before=e.hp;
+        const due=this.deadline*(this.bands+1)/9;
+        const u=clamp((this.clock-this.burnAt)/(due-this.burnAt));
+        const slice=e.maxHp/10;
+        this.pressure+=amount/slice;
+        const stress=u**3+.58*(1-Math.exp(-this.pressure));
         const floor=e.maxHp*(9-this.bands)/10;
-        e.hp=Math.max(floor,before-amount);
-        g.logbook?.deal(before,e.hp,e);
-        this.flash=.1;
+        e.hp=stress>=1?floor:Math.min(before,floor+slice*(1-stress));
+        if(amount){
+            g.logbook?.deal(before,e.hp,e);
+            this.flash=.1;
+            if(!this.stripped&&this.pressure>=.85){
+                this.stripped=true;
+                this.lock=null;
+                if(this.phase==='tail')this.shotAt=Math.max(this.shotAt,this.time+.95);
+                g.spawnShockwave(e.x,e.y,'#ffbf65',38,.21);
+            }
+        }
         if(e.hp>floor)return;
         this.bands++;this.immune=this.phaseTime;
+        this.pressure=0;this.stripped=false;
+        // The hull can still overheat during very long shields in Forever War.
+        this.burnAt=Math.min(this.clock+this.phaseTime,due+this.deadline/9-2);
         g.spawnShockwave(e.x,e.y,e.color,62,.24);
         g.sound.cue('ace-phase',.25,0,.01,true,s=>{
             s('bandpass',400,3400,.33,.19);s('sine',90,44,.42,.15);
         });
         if(this.bands===9){
             this.enter('retreat');
-            this.evade=2;this.messageTime=0;
+            this.exitAt=this.clock;
+            this.evade=DURATION-this.clock+1;this.messageTime=0;
+            this.panel.classList.toggle('departing',true);
+            this.padReset();
+            // Finish the current collision pass before clearing projectiles.
+            this.clearFire=true;
         }
+    }
+    hit(amount){
+        if(!this.live||this.immune>0||this.phase==='retreat'||this.phase==='inbound'||!(amount>0))return;
+        this.damageBand(amount);
     }
     keyboard(e,down){
         const k=keyMap[e.code];
@@ -263,6 +314,10 @@ class Rival {
         const following=this.phase==='tail'?Math.min(.50,Math.max(.395,1-206/h)):this.phase==='edge'?.705:.62;
         let x=p.x+(stick?stick*speed:clamp((targetX-p.x)*4,-speed,speed))*dt;
         let y=mix(p.y,h*(following-(this.boost?.07:0)),1-Math.exp(-dt*5));
+        if(this.phase==='retreat'){
+            x=mix(p.x,w*(this.fall?.27:.5),1-Math.exp(-dt*1.35));
+            y=mix(p.y,h*.64,1-Math.exp(-dt*2));
+        }
         this.roll=this.pitch=this.yaw=this.lift=0;
         const m=this.move;
         if(m){
@@ -314,7 +369,10 @@ class Rival {
         const g=this.g,e=this.ship,aim=Math.atan2(y-e.y,x-e.x);
         const speed=(this.veteran?360:308)*Math.sqrt(this.pace);
         const power=(this.veteran?8:7)+Math.min(11,this.level*.5+this.visits*.4);
-        for(const delta of fan?[-.21,0,.21]:[0]){
+        // Rebuilt wing guns add a second, wider bracket to the last return.
+        const arc=.21+.02*this.evolution;
+        const spread=this.evolution===4?[-.48,-arc,0,arc,.48]:[-arc,0,arc];
+        for(const delta of fan&&!this.stripped?spread:[0]){
             const a=aim+delta;
             g.spawnEnemyBullet({x:e.x,y:e.y,vx:speed*Math.cos(a),vy:speed*Math.sin(a),
                 dmg:power,radius:4.6,kind:delta?'pulse':'dart',color:delta?this.skin[4]:e.color});
@@ -350,7 +408,8 @@ class Rival {
             }else{
                 const sweep=1.8*this.travel;
                 const lead=clamp(this.bias*(22+this.level*1.6),-45,45);
-                let lane=p.x+lead+side*w*.12*Math.cos(sweep);
+                const feint=this.evolution?w*.018*this.evolution*Math.sin(sweep*2.3):0;
+                let lane=p.x+lead+side*(w*.12*Math.cos(sweep)+feint);
                 if(this.combo)lane=w-p.x;
                 e.x=mix(e.x,clamp(lane,34,w-34),1-Math.exp(-dt*(this.combo?13:4)*pace));
                 e.y=mix(this.fromY,Math.min(h*.789,h-135),ease(t/.47))+Math.sin(sweep)*h*.021;
@@ -361,7 +420,7 @@ class Rival {
                     this.lock={x:clamp(p.x+lead,23,w-23),y:p.y,at:t+wait,wait};
                 }
                 if(this.lock&&t>=this.lock.at){
-                    const interval=(this.habit.brake||0)>=2?2:3;
+                    const interval=this.evolution>=3||(this.habit.brake||0)>=2?2:3;
                     this.volleyAt(this.lock.x,this.lock.y,(++this.volley+this.visits)%interval===0);
                     this.lock=null;this.shotAt=t+.64/pace;
                 }
@@ -377,18 +436,99 @@ class Rival {
             // Long phase shields never consume the opportunity the pilot earned.
             if(!this.immune)this.window-=dt;
             if(this.window<=0||t>Math.max(8.2,this.phaseTime+4.5))this.enter('break');
+        }else if(this.phase==='retreat'){
+            this.depart();
         }else{
-            const fleeing=this.phase==='retreat';
-            const u=clamp(t/(fleeing?1.42:1.05/Math.sqrt(pace)));
+            const u=clamp(t/(1.05/Math.sqrt(pace)));
             e.x=mix(this.fromX,w*(.5+.26*side),ease(u));
             e.y=mix(this.fromY,-75,u*u);e.angle=this.fromAngle*(1-u)+side*.47*Math.sin(tau*u);
-            if(!fleeing&&u===1){e.angle=Math.PI;this.enter('pass')}
+            if(u===1){e.angle=Math.PI;this.enter('pass')}
         }
         e.vx=(e.x-oldX)/dt;e.vy=(e.y-oldY)/dt;
+    }
+    // Pull clear of the pilot before Azrael's last turn, even if a hit
+    // arrived while he was behind or just beyond the top of the viewport.
+    depart(){
+        const g=this.g,e=this.ship,w=g.width,h=g.height,t=this.clock;
+        const turn=this.fall?101.45:105.4;
+        const reach=ease((t-this.exitAt)/(turn-this.exitAt));
+        const rock=g.sky.reduced?0:Math.sin(9*t)*.08+Math.sin(3.7*t)*.16;
+        const crest=Math.max(108,h*.235);
+        if(this.fall){
+            const u=Math.max(0,(t-turn)/(FINAL_BLAST-turn));
+            const pitch=ease((t-turn+.7)/1.42);
+            e.x=mix(this.fromX,w*(.64+.076*Math.sin(Math.min(u,1.18)*tau)),reach);
+            e.y=mix(this.fromY,crest,reach)+(h*.797-crest)*u*u;
+            e.angle=mix(this.fromAngle,Math.PI*pitch,reach)+rock+.4*Math.sin(u*tau);
+        }else{
+            const u=clamp((t-turn)/4.25);
+            const surge=clamp(u*.24+.24*ease(u*3)+.52*ease((u-.52)*2.1));
+            e.x=mix(this.fromX,w*(.5+this.side*(.16+.075*Math.sin(u*7))),reach);
+            e.y=mix(this.fromY,crest,reach)-(crest+78)*surge;
+            e.angle=mix(this.fromAngle,this.side*.26,reach)+rock;
+        }
+
+        // The first rupture hits the last accent of Final Dual II. The blast follows in the fading choir.
+        const bursts=this.fall?breachPops:escapePops;
+        if(this.pop<bursts.length&&t+1e-7>=bursts[this.pop]){
+            const n=this.pop++,blast=this.fall&&this.pop===bursts.length;
+            const x=e.x+(blast?0:n%2?13:-14),y=e.y;
+            if(blast){
+                this.lost=true;
+                // A few pieces of the outer shell separate in the flash.
+                g.destruction?.blast(x,y,28,'#ffbf72','fighter',this.art?{img:this.art}:null,false,24,200);
+                g.spawnShockwave(x,y,'#ffe6b1',.43*w,.94);
+                if(!g.sky.reduced)g.shake=7;
+            }
+            g.destruction?.blast(x,y,blast?Math.min(72,w*.155):10+n*2,'#ff983f',blast?'core':'vent');
+            g.spawnBurst(x,y,blast?'#fff2c1':'#ff9134',blast?42:7);
+            g.sound.playExplosion(x*2/w-1,blast?2.7:1);
+        }
+        if(g.sky.reduced)return;
+        // Keep a bounded trail in world space so it bends where the ship turned.
+        while(this.wake.length&&t-this.wake[0].at>=2.1)this.wake.shift();
+        if(t>=this.wakeAt&&e.y<h+36&&e.y>-40){
+            this.wakeAt=t+(g.graphics?.level==='low'?.06:.03);
+            const flame=this.fall?clamp((t-turn+.9)/3):.08;
+            const dir=this.fall&&t>turn?-1:1;
+            this.wake.push({at:t,x:e.x+Math.cos(e.angle)*11,y:e.y+dir*9,dir,flame});
+        }
+    }
+    drawWake(c){
+        const fx=this.g.destruction;
+        if(!fx||this.g.sky.reduced)return;
+        c.save();
+        for(const q of this.wake){
+            const age=this.clock-q.at,k=age/2.1,seed=q.at*24;
+            const x=q.x+Math.sin(seed)*age*7+Math.sin(q.at*3)*age*11;
+            const y=q.y+age*q.dir*(64+16*Math.cos(seed));
+            const r=(10+age*24+q.flame*9)*(1+.25*Math.cos(seed));
+            c.globalAlpha=.69*(1-k)**1.7;
+            c.drawImage(fx.plumes.ash,x-r,y-r,2*r,2*r);
+            if(age<.65){
+                const hot=(1-age/.65)**2;
+                c.globalAlpha=hot*(.48+q.flame*.52);
+                c.drawImage(fx.plumes.hot,x-r,y-r*1.45,2*r,r*2.9);
+                c.globalCompositeOperation='lighter';
+                fx.glow(c,x,y,r*.83,r*1.2,'#ff4e12',hot*(.48+q.flame*.52));
+                c.globalCompositeOperation='source-over';
+            }
+            if(k<.72){
+                c.fillStyle=k<.24?'#ffdf92':'#ff742b';c.globalAlpha=1-k;
+                const dx=Math.sin(seed*5)*age*30;
+                c.fillRect(x+dx,y+age*q.dir*37,1.5,4);
+            }
+        }
+        c.restore();
     }
     tick(dt){
         const g=this.g,p=g.player;
         this.time+=dt;this.clock+=dt;
+        if(this.clock>=DURATION-1e-7)this.clock=DURATION;
+        if(this.clock>=this.audioCheck&&this.clock<DURATION){
+            g.sound.syncDuel(this.clock);
+            this.audioCheck=this.clock+1;
+        }
         this.level=Math.max(this.level,pilotLevel(g));
         for(const k of ['evade','immune','flash','boost','charge','human','messageTime'])this[k]=timeLeft(this[k],dt);
         if(this.move){
@@ -405,9 +545,15 @@ class Rival {
             this.sHold+=dt;
             if(this.sHold>=.3)this.reverse('brake',.68);
         }else this.sHold=0;
+        if(this.phase!=='retreat'&&this.clock>=this.burnAt)this.damageBand();
+        if(this.clearFire){
+            g.playerBullets=[];g.enemyBullets=[];g.missileQueue=[];
+            g.lightningArcs=[];g.beamFlashes=[];
+            this.clearFire=false;
+        }
         this.helpPilot();
         this.route(dt);
-        if(this.phase==='retreat'&&this.time>=1.44){
+        if(this.clock===DURATION){
             const pending=this.pending;
             this.stop();
             g.enemies=[];g.playerBullets=[];g.enemyBullets=[];g.missileQueue=[];
@@ -415,9 +561,9 @@ class Rival {
             p.vx=p.vy=p.bank=0;p.lockedTarget=p.predictedAim=null;
             p.x=clamp(p.x,30,g.width-30);p.y=g.height-56;
             g.resetControlInput();g.syncManualControls();
+            g.destruction?.reset();g.particles=[];
             g.afterBoss(pending);return;
         }
-        if(this.phase==='retreat'){g.enemyBullets=[];g.missileQueue=[]}
         g.updatePlayerAI(dt);
         if(!this.live)return;
         g.updateMissileQueue(dt);g.updateProjectilesAndEffects(dt);
@@ -429,17 +575,21 @@ class Rival {
     updateHud(){
         const r=this.combo,ship=this.ship,v=this.views;
         const put=(el,s)=>{if(el.textContent!==s)el.textContent=s};
-        put(v.name,'AZRAEL  /  '+this.skin[0].toUpperCase());
+        const left=Math.max(0,Math.ceil(DURATION-this.clock-1e-7));
+        put(v.clock,Math.floor(left/60)+':'+String(left%60).padStart(2,'0'));
+        put(v.name,this.lost?'AZRAEL  /  SIGNAL LOST':'AZRAEL  /  '+this.skin[0].toUpperCase());
         put(v.level,'LV '+this.level+'  ·  '+Math.ceil(ship.hp/ship.maxHp*100-1e-7)+'%');
         const shield=this.immune>0&&this.phase!=='retreat';
-        v.bar.style.transform='scaleX('+ship.hp/ship.maxHp+')';
+        v.bar.style.transform='scaleX('+(this.lost?0:ship.hp/ship.maxHp)+')';
         this.panel.classList.toggle('shadow',shield);
-        put(v.phase,shield?'PHASE '+this.immune.toFixed(1)+'s':phaseNames[this.phase].toUpperCase());
-        put(v.speed,'×'+this.pace.toFixed(2));
+        const state=this.lost?'NO TELEMETRY':this.phase==='retreat'?(this.fall?'REACTOR BREACH':'LIMPING AWAY'):
+            shield?'PHASE '+this.immune.toFixed(1)+'s':phaseNames[this.phase].toUpperCase();
+        put(v.phase,state);
+        put(v.speed,this.phase==='retreat'?(this.lost?'—':'SOS'):this.stripped?'JAMMED':'×'+this.pace.toFixed(2));
+        if(this.lost)put(v.level,'—');
         let prompt=this.behind?'A D or D A  ·  Split S':this.phase==='edge'?'On his six  ·  '+(this.g.getControlMode(true).manualFiring?'Hold fire':'Guns locked'):'A or D  ·  Dodge     AA or DD  ·  Roll';
-        if(this.phase==='inbound')prompt='Rival Ace   /   Azrael   ·   Contact '+this.visits;
-        if(this.phase==='retreat')prompt='Disengaging  ·  Contact lost';
-        else if(this.messageTime>0)prompt=this.note;
+        if(this.phase==='inbound')prompt=this.evolution?'Azrael returns   ·   Evolved '+['','I','II','III','IV'][this.evolution]:'Rival Ace   /   Azrael   ·   Contact '+this.visits;
+        if(this.messageTime>0)prompt=this.note;
         else if(this.move)prompt=stepNames[this.move.kind];
         else if(this.boost&&this.behind)prompt='WW  ·  Loop    /    Hold S  ·  Airbrake';
         if(r){
@@ -529,6 +679,11 @@ class Rival {
     draw(c){
         const g=this.g,e=this.ship,t=this.clock;
         if(!e)return;
+        const departing=this.phase==='retreat';
+        if(departing){
+            this.drawWake(c);
+            if(e.y>g.height+65||e.y<-64)return;
+        }
         const [name,hull,wing,color,trim]=this.skin,still=g.sky.reduced;
         if(this.lock){
             const d=this.lock,progress=clamp(1-(d.at-this.time)/d.wait);
@@ -545,7 +700,7 @@ class Rival {
             this.artKey=name+ready;
             this.art=craft(ready?art:null,this.skin);
         }
-        if(!still&&this.immune>0){
+        if(!departing&&!still&&this.immune>0){
             c.save();c.globalCompositeOperation='lighter';
             for(let i=0;i<this.history.length;i+=g.graphics?.level==='low'?4:2){
                 const q=this.history[i],age=1-q.life/.49;
@@ -560,10 +715,38 @@ class Rival {
             const zoom=1+1.05*Math.sin(Math.PI*clamp((this.time-.43)/.85));
             c.scale(zoom,zoom);
         }
-        const length=still?20:(this.immune?62:32)+4*Math.cos(t*41);
-        for(const side of [-1,1])jet(c,side*9,8,4,length,color);
+        if(this.evolution&&!departing){
+            // The rebuilt engine suspends two broken, counter-rotating halos.
+            c.save();c.globalCompositeOperation='lighter';
+            for(let j=0;j<2;j++){
+                c.rotate(still?j*.7:t*(j?-1.52:.63));
+                c.strokeStyle=j?color:trim;
+                c.lineWidth=j?1.4:.75;
+                for(let i=0;i<4;i++){
+                    const angle=i*tau/4;
+                    c.beginPath();c.arc(0,0,28+j*6,angle,angle+.97);c.stroke();
+                }
+            }
+            c.restore();
+        }
+        if(departing){
+            if(this.lost)c.scale(.52,.79);
+            const sputter=still?.48:.53+.29*Math.sin(t*18)+.17*Math.sin(t*43);
+            jet(c,-9,9,4,12+sputter*16,color);
+            jet(c,10,4,6,14+sputter*(this.fall?94:40),'#ff6d17');
+        }else{
+            const length=still?20:(this.immune?62:32)+4*Math.cos(t*41);
+            for(const side of [-1,1])jet(c,side*9,8,4,length,color);
+        }
         c.drawImage(this.art,-45,-45,90,90);
-        if(this.immune>0){
+        if(departing&&g.destruction){
+            const size=this.fall?16+14*ease((t-101.5)/3):13;
+            c.drawImage(g.destruction.plumes.hot,11-size,3-size,size*2,size*2);
+            c.globalCompositeOperation='lighter';
+            g.destruction.glow(c,11,4,size*.94,size*1.28,'#ff6312',.92);
+            if(this.fall)g.destruction.glow(c,-8,0,size,size,'#ff9b38',.75);
+        }
+        if(!departing&&this.immune>0){
             c.strokeStyle='#ffd9e9';c.lineWidth=1.35;c.shadowBlur=9;c.shadowColor=color;
             for(let i=0;i<3;i++){
                 const a=(still?0:t*4)+i*tau/3;
@@ -603,7 +786,15 @@ function craft(art,skin){
         art?.wing(c,mock,side,tint,false,0);
         stroke('M5 -9L15 -24 14 -7 17 5 11 16 6 14Z',metal,trim);
         stroke('M9 -6L14 -21 11 -1Z',tint,'#fff4c2',.4);
-        for(let j=0;j<=index;j++){
+        if(index>=4){
+            // Rebuilt wing spars and an asymmetric weld across the broken nacelle.
+            const reach=27+2*(index-4);
+            stroke('M10 12 L24 4 39 -'+reach+' 34 -3 25 17 19 10Z',metal,trim,.56);
+            stroke('M18 9L36 -18 26 5 24 12Z','#100f24',tint,.9);
+            stroke('M19 9 L32 -10 26 1Z',trim,tint);
+            if(side===1)stroke('M7 -9L12 -4 8 -3 16 2 9 1 12 5 6 0 12 1 6 -4 10 -5Z','#ffd190','#e04717',.55);
+        }
+        for(let j=0;j<=index%4;j++){
             c.save();c.translate(17+4*j,2-j*2);
             stroke('M-1 1L0 -6 2 0 1 8Z',tint,trim);c.restore();
         }
