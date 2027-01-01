@@ -30,6 +30,10 @@ if(process.argv.includes('--deploy')){
         copyFileSync('engine/bosses/'+id+'.webp','dist/engine/bosses/'+id+'.webp');
     }
     copyFileSync('engine/squadron.js','dist/engine/squadron.js');
+    copyFileSync('engine/escorts.js','dist/engine/escorts.js');
+    mkdirSync('dist/engine/escorts',{recursive:true});
+    for(const id of ['paladin','valkyrie','cherub','ophanim','revenant'])
+        copyFileSync('engine/escorts/'+id+'.webp','dist/engine/escorts/'+id+'.webp');
     copyFileSync('engine/terrain.js','dist/engine/terrain.js');
     copyFileSync('engine/blackbox.js','dist/engine/blackbox.js');
     copyFileSync('engine/systems.js','dist/engine/systems.js');

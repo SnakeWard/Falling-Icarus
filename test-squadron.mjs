@@ -38,4 +38,51 @@ assert.equal(g.playerBullets.at(-1).tag,'PIERCE');
 s.reset();assert.equal(s.experience('valkyrie'),0);
 g.war=null;s=load();assert.equal(s.slots.join(','),'paladin,cherub');
 assert.equal(s.experience('paladin'),158);
-console.log('Squadron recruitment, roster persistence, formation spacing, combat roles and War reset verified.');
+
+// Fly the same encounter both with and without the renderer. Combat outputs,
+// timers, training and movement must match, including at reduced motion.
+const ids=['paladin','valkyrie','cherub','ophanim','revenant'];
+for(const id of ids){
+    const plate=readFileSync('engine/escorts/'+id+'.webp');
+    assert.equal(plate.toString('ascii',8,12),'WEBP');
+    assert(plate.includes('ALPH'),id+' transparency');
+}
+function encounter(id,art,reduced=false){
+    const env={window:{},Path2D:class{}};
+    if(art)runInNewContext(readFileSync('engine/escorts.js','utf8'),env);
+    runInNewContext(readFileSync('engine/squadron.js','utf8'),env);
+    const game={...g,war:{},sky:{reduced},state:'hangar',player:{...p,x:170,hp:20},
+        enemies:[{x:92,y:120,hp:100},{x:97,y:150,hp:150}],
+        enemyBullets:[{...incoming,x:150},{...incoming,x:156}],playerBullets:[],lightningArcs:[]};
+    const squad=new env.window.IcarusSquadron(game);
+    squad.choose(id);squad.warXP[id]=150;squad.launch();game.state='playing';
+    const wing=squad.active[0];
+    for(let i=0;i<36;i++){
+        game.player.x+=1;
+        squad.tick(1/60);
+    }
+    if(art){
+        const v=wing.visual;
+        assert(reduced?v.bank===0&&v.count===0:v.bank>0&&v.count>0&&v.count<=9);
+        if(id==='paladin')assert.equal(v.signals.length,2,'both interceptions have shields');
+        if(id==='cherub')assert.equal(v.signals.length,1);
+        if(id==='ophanim')assert.equal(v.signals[0].radius,108);
+        if(id==='revenant'||id==='valkyrie'){
+            assert.equal(game.playerBullets[0].escort,id);
+            assert(v.fire>0&&v.time-v.fire<.25);
+        }
+    }
+    wing.solarJam=1;
+    const waits=wing.wait;
+    for(let i=0;i<90;i++)squad.tick(1/60);
+    assert.equal(wing.wait,waits);
+    if(art)assert.equal(wing.visual.signals.length,0,'expired even during solar disruption');
+    return JSON.stringify([wing.x,wing.y,wing.wait,wing.stats,wing.rank,squad.warXP,
+        game.player,game.enemies,game.enemyBullets,game.playerBullets]);
+}
+for(const id of ids){
+    const expected=encounter(id,false);
+    assert.equal(encounter(id,true),expected,id);
+    assert.equal(encounter(id,true,true),expected,id+' reduced motion');
+}
+console.log('Squadron recruitment, training, mode isolation, all five visual cues and combat parity verified.');

@@ -1,12 +1,16 @@
 (() => {
 const key='icarus-squadron-v1';
+const specials={
+    paladin:'Shield interception',valkyrie:'Pursuit thrusters',cherub:'Repair tether',
+    ophanim:'Disruption field',revenant:'Siege artillery'
+};
 const pilots=[
     ['paladin','Paladin','Bastion','Intercepts breakable shots approaching your hull.','Double intercept','#71daff','M2 -7L10 -13L15 -6L12 9L6 13L3 6Z'],
     ['valkyrie','Valkyrie','Rook','Pursues divers, then vulnerable enemies. Boosts fire under pressure.','Piercing bolts','#ff9e76','M2 -6L6 -1L16 -9L10 8L3 12Z'],
     ['cherub','Cherub','Mercy','Repairs a damaged hull, then restores depleted shields.','Emergency repair boost','#76f5c2','M2 -7Q16 -16 14 -2Q14 5 5 10L3 4Z'],
     ['ophanim','Ophanim','Echo','Jams clusters of attackers. Disrupts hangar scheduling against bosses.','Wider disruption field','#c49bff','M2 -7Q10 -15 15 -1Q10 14 2 8L3 5Q15 1 3 -4Z'],
     ['revenant','Revenant','Vesper','Fires explosive shells at your priority system, armored targets or enemy groups.','Larger blast radius','#ffd074','M3 -5L6 -14L10 -14L11 -3L15 -5L14 9L5 11Z']
-].map(([id,name,call,role,perk,color,path])=>({id,name,call,role,perk,color,wing:new Path2D(path)}));
+].map(([id,name,call,role,perk,color,path])=>({id,name,call,role,perk,color,special:specials[id],wing:new Path2D(path)}));
 const lookup=id=>pilots.find(p=>p.id===id);
 const unique=v=>Array.isArray(v)?[...new Set(v.filter(lookup))]:[];
 const milestones=[0,60,150,280,450];
@@ -30,6 +34,7 @@ function paint(c,p,t){
 window.IcarusSquadron=class {
     constructor(game,store){
         this.g=game;this.store=store;
+        this.art=window.IcarusEscorts?new window.IcarusEscorts(pilots,paint):null;
         let data;
         try{data=JSON.parse(store?.getItem(key))}catch{}
         this.service=number(data?.service);
@@ -71,44 +76,119 @@ window.IcarusSquadron=class {
         });
     }
     bind(){
-        const modal=document.getElementById('squadron-panel');
+        const modal=this.modal=document.getElementById('squadron-panel');
+        const get=q=>modal.querySelector(q);
         this.button=document.getElementById('squad-open');
         this.button.hidden=false;
-        this.button.onclick=()=>{this.panel(modal);modal.showModal()};
-        modal.querySelector('button').onclick=()=>modal.close();
+        const canvas=get('figure canvas'),ability=get('[data-ability]'),damage=get('[data-damage]');
+        const view=this.view={canvas,turn:0,ability:false,damage:false};
+        const select=id=>{
+            view.pilot=lookup(id);
+            view.start=this.g.elapsed;
+            view.turn=0;
+            this.panel();
+        };
+        this.roster=pilots.map(pilot=>{
+            const btn=add(get('nav'),'button','');
+            btn.type='button';btn.style.setProperty('--pilot',pilot.color);
+            const thumb=add(btn,'canvas','');thumb.width=thumb.height=128;
+            thumb.setAttribute('aria-hidden','true');
+            const name=add(btn,'span',pilot.name);
+            btn.onclick=()=>select(pilot.id);
+            return {pilot,btn,thumb,name};
+        });
+        this.button.onclick=()=>{
+            view.ability=view.damage=false;
+            select(this.slots[0]||this.owned[0]||pilots[0].id);
+            modal.showModal();this.inspect();
+        };
+        get('[data-close]').onclick=()=>modal.close();
+        get('[data-order]').onclick=()=>{this.choose(view.pilot.id);this.panel()};
+        ability.onclick=()=>{
+            view.ability=!view.ability;view.start=this.g.elapsed;view.turn=0;
+            ability.setAttribute('aria-pressed',String(view.ability));
+        };
+        damage.onclick=()=>{
+            view.damage=!view.damage;
+            damage.setAttribute('aria-pressed',String(view.damage));
+        };
+        get('[data-turn]').onclick=()=>{view.turn=(view.turn+Math.PI/4)%(2*Math.PI)};
+        let origin;
+        canvas.onpointerdown=e=>{
+            canvas.setPointerCapture(e.pointerId);origin={turn:view.turn,x:e.clientX};
+        };
+        canvas.onpointermove=e=>{
+            if(origin&&canvas.hasPointerCapture(e.pointerId))
+                view.turn=origin.turn+(e.clientX-origin.x)*Math.PI*2/canvas.clientWidth;
+        };
+        canvas.onlostpointercapture=()=>origin=null;
+        canvas.ondblclick=()=>{view.turn=0};
         window.addEventListener('pagehide',()=>this.save());
     }
     refresh(){
         this.button.textContent='Squadron '+this.slots.length+'/2'+(!this.g.war&&this.credits?' ✦':'');
     }
-    panel(modal){
+    panel(){
         this.refresh();
-        const body=modal.querySelector('section');body.replaceChildren();
-        add(body,'p',this.g.war?'Forever War • All pilots available. Training resets each run.':
-            this.owned.length===5?'Full roster • Select two pilots to deploy.':
-            this.credits?this.credits+' recruitment credit(s) • Spend one to permanently recruit and deploy a pilot.':
-            'Next recruitment credit in '+Math.ceil(75-this.service%75)+' combat seconds.');
-        add(body,'p','Deploy up to two. Each combat second earns 1 XP. Levels improve response time. Specialization unlocks at level 3.');
-        for(const pilot of pilots){
-            const {id,name,call,role,perk,color}=pilot;
-            const owned=this.g.war||this.owned.includes(id),on=this.slots.includes(id);
-            const xp=this.experience(id),rank=level(xp);
-            const row=add(body,'article','');row.style.setProperty('--pilot',color);
-            row.classList.toggle('deployed',on);
-            const canvas=add(row,'canvas','');canvas.width=canvas.height=112;
-            const c=canvas.getContext('2d');c.translate(56,56);c.scale(3,3);paint(c,pilot,0);
-            const text=add(row,'div','');add(text,'strong',name+' · '+call);
-            add(text,'div',role);add(text,'small','Lv 3 · '+perk);
-            if(owned){
-                add(text,'div','Lv '+rank+'  ·  '+(rank===5?'Mastered':Math.floor(xp)+' / '+milestones[rank]+' XP'));
-                const meter=add(text,'progress','');meter.max=1;meter.value=rank===5?1:(xp-milestones[rank-1])/(milestones[rank]-milestones[rank-1]);
-            }
-            const btn=add(row,'button',on?'Recall':owned?'Deploy':this.credits?'Recruit':'Locked');
-            btn.type='button';btn.disabled=!on&&(this.slots.length>=2||!owned&&!this.credits);
-            btn.setAttribute('aria-label',btn.textContent+' '+name);
-            btn.onclick=()=>{this.choose(id);this.panel(modal)};
+        const modal=this.modal,get=q=>modal.querySelector(q);
+        const {pilot,ability,damage,canvas}=this.view;
+        const {id,name,call,color,role,perk}=pilot;
+        const owned=this.g.war||this.owned.includes(id),on=this.slots.includes(id);
+        const xp=this.experience(id),rank=level(xp),full=this.slots.length>=2;
+        modal.style.setProperty('--pilot',color);
+        for(const item of this.roster){
+            const key=item.pilot.id,active=this.slots.includes(key);
+            item.btn.setAttribute('aria-pressed',String(key===id));
+            item.btn.classList.toggle('deployed',active);
+            const status=active?'Deployed':this.g.war||this.owned.includes(key)?'Standby':this.credits?'Available':'Locked';
+            item.name.dataset.status=status;
+            item.btn.setAttribute('aria-label','Inspect '+item.pilot.name+', '+status);
         }
-        if(!this.store)add(body,'p','Session only • Pilot records will reset on reload.');
+        canvas.setAttribute('aria-label',name+' • Drag to rotate');
+        get('[data-count]').textContent=this.slots.length+' / 2 deployed';
+        get('[data-call]').textContent=call;
+        get('h3').textContent=name;
+        get('[data-special]').textContent=pilot.special;
+        get('[data-role]').textContent=role;
+        get('[data-perk]').textContent='Level 3'+(rank>=3?'  ·  Active':'');
+        get('[data-training]').textContent=perk;
+        get('[data-rank]').textContent=owned?'Level '+rank+'  ·  '+(rank===5?'Mastered':Math.floor(xp)+' / '+milestones[rank]+' XP'):'Unrecruited';
+        const meter=get('progress');
+        meter.hidden=!owned;
+        meter.value=rank===5?1:(xp-milestones[rank-1])/(milestones[rank]-milestones[rank-1]);
+        const order=get('[data-order]');
+        order.disabled=!on&&(full||!owned&&!this.credits);
+        order.textContent=on?'Recall '+name:full?'Squadron full':owned?'Deploy '+name:this.credits?'Recruit & deploy':'Locked';
+        order.setAttribute('aria-label',order.textContent+(on||owned&&!full?'':' '+name));
+        get('[data-ability]').setAttribute('aria-pressed',String(ability));
+        get('[data-damage]').setAttribute('aria-pressed',String(damage));
+        const credit=this.g.war?'Forever War · All pilots available. Training resets each run.':
+            this.owned.length===5?'Full roster · Choose two pilots for your next flight.':
+            this.credits?this.credits+' recruitment credit'+(this.credits===1?'':'s')+' · Spend one to permanently recruit a pilot.':
+            'Next recruitment credit in '+Math.ceil(75-this.service%75)+' combat seconds.';
+        get('[data-credit]').textContent=credit+(!this.store?' Pilot records reset on reload.':'');
+    }
+    inspect(){
+        if(!this.modal?.open)return;
+        if(this.g.state!=='hangar'){this.modal.close();return}
+        // Refresh portraits only when another sprite has finished loading.
+        const revision=this.art?.models.size||0;
+        if(this.portraitVersion!==revision){
+            this.portraitVersion=revision;
+            for(const {thumb,pilot} of this.roster){
+                const c=thumb.getContext('2d');
+                c.clearRect(0,0,128,128);c.save();c.translate(64,64);c.scale(3.6,3.6);
+                if(this.art)this.art.hull(c,pilot,0);
+                else paint(c,pilot,0);
+                c.restore();
+            }
+        }
+        const v=this.view,c=v.canvas.getContext('2d');
+        c.clearRect(0,0,v.canvas.width,v.canvas.height);
+        c.save();c.translate(v.canvas.width/2,v.canvas.height/2);
+        if(this.art)this.art.preview(c,v,this.g.elapsed-v.start,this.g.sky.reduced);
+        else{c.rotate(v.turn);c.scale(16,16);paint(c,v.pilot,0)}
+        c.restore();
     }
     tick(dt){
         const g=this.g,p=g.player;
@@ -141,11 +221,15 @@ window.IcarusSquadron=class {
                 a.y=Math.max(18,Math.min(g.height-18,a.y));
             }
             if(near(a,p)<36)a.y=Math.min(a.y,p.y-Math.sqrt(Math.max(0,1296-(a.x-p.x)**2)));
+            this.art?.move(a,dt,g.sky?.reduced);
             if(a.solarJam>0)continue;
             a.wait-=dt*(1+.08*(a.rank-1));
             if(a.wait>0)continue;
             a.wait=.15;
-            const arc=t=>g.lightningArcs.push({x1:a.x,y1:a.y,x2:t.x,y2:t.y,color,life:.18});
+            const arc=(t,radius)=>{
+                if(this.art)this.art.signal(a,t,radius);
+                else g.lightningArcs.push({x1:a.x,y1:a.y,x2:t.x,y2:t.y,color,life:.18});
+            };
             if(id==='paladin'){
                 const shots=threats.filter(b=>b.breakable&&g.enemyBullets.includes(b)).sort((x,y)=>near(x,p)-near(y,p));
                 if(!shots.length)continue;
@@ -167,7 +251,7 @@ window.IcarusSquadron=class {
                         if(cluster.length>best.length){best=cluster;center=e}
                     }
                     for(const e of best)e.chillTimer=Math.max(e.chillTimer||0,1.25);
-                    arc(center);g.spawnShockwave(center.x,center.y,color,radius,.46);a.stats.aid+=best.length;
+                    arc(center,radius);g.spawnShockwave(center.x,center.y,color,radius,.46);a.stats.aid+=best.length;
                 }else if(boss){
                     for(const s of boss.group?boss.hardpoints:[boss])if(!s.dead&&s.bays){
                         s.bays.timer+=a.rank>=3?1.35:.9;arc(s);a.stats.aid++;
@@ -190,7 +274,8 @@ window.IcarusSquadron=class {
                 const angle=Math.atan2(target.y-a.y+(target.vy||0)*lead,target.x-a.x+(target.vx||0)*lead);
                 const power=1+.12*(a.rank-1)+.065*Math.min(20,g.round-1);
                 g.logbook?.volley('Wing',a.pilot);
-                g.playerBullets.push({flight:g.logbook?.source,x:a.x,y:a.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+                this.art?.signal(a,target,0,angle);
+                g.playerBullets.push({escort:id,flight:g.logbook?.source,x:a.x,y:a.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
                     radius:heavy?5:3,dmg:(heavy?26:7)*power,color,tag:heavy?'BLAST':'PIERCE',isBeam:!heavy,
                     pierce:!heavy&&a.rank>=3?1:0,splashRadius:heavy?(a.rank>=3?55:38):0});
                 if(g.logbook)g.logbook.source=null;
@@ -202,12 +287,15 @@ window.IcarusSquadron=class {
     }
     static flyby(c,x,y,i,t){
         c.save();c.translate(x,y);c.scale(.78,.78);
-        paint(c,pilots[i?0:2],t);
+        const pilot=pilots[i?0:2];
+        if(window.IcarusEscorts)window.IcarusEscorts.flyby(c,pilot,t,paint);
+        else paint(c,pilot,t);
         c.restore();
     }
     draw(c){
         if(this.g.state!=='playing')return;
         for(const a of this.active){
+            if(this.art){this.art.draw(c,a,this.g);continue}
             c.save();c.translate(a.x,a.y);c.scale(.84,.84);
             const lights=this.g.lighting;
             const layer=lights?lights.start(72,48):c;

@@ -251,6 +251,8 @@ The battery and dangerous debris stay clear of bosses and other battlefield even
 
 Open Squadron in the hangar to recruit, deploy or recall up to two pilots. Solo play remains available. Campaign and Evolve share a browser-local roster, one starting credit and an additional recruitment credit per 75 seconds of active combat, including solo time. Credits stop at five total. Forever War has a separate loadout with every pilot available, starting at level one each run.
 
+Select a pilot in **Squadron** to inspect their ship, including pilots you have yet to recruit. Drag the ship or use the rotate button. **Preview ability** shows its specialty and **Battle damage** simulates scorching. Inspection costs no credits and awards no XP. **Recruit & deploy** spends a credit. In flight, wingmen bank with the formation and show wear as your hull takes damage or a solar ejection disrupts them.
+
 Deployed pilots gain one XP per second. Levels 2–5 unlock at 60, 150, 280 and 450 XP, improving cooldowns. Level three grants a role specialization. Paladin intercepts two breakable shots, Valkyrie pierces enemies, Cherub doubles emergency hull repairs, Ophanim expands its jamming field and Revenant increases blast radius. Wingmen are support units without independent collision or hull health. They do not occupy orb or relic slots.
 
 Black Box reports pilot service time and contributions. Attack pilots have separate weapon rows. Automated test sessions use temporary records. Run `node test-squadron.mjs` to check recruitment, combat roles, progression and mode isolation.
