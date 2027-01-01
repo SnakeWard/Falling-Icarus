@@ -315,3 +315,22 @@ Open **Graphics** on the title screen or pause menu, or use the sliders button b
 Each flagship emerges through its own animated crest. The four environmental arrivals use their existing launch points. Capital groups enter together. The reveal and unfolding hangars follow the original invulnerable approach, so the first attack stays on its existing schedule. Turn off **Cinematic boss entrances** to use the short announcement. **Reduced** motion uses this shorter presentation and disables camera shake. The camera shake setting is also available separately.
 
 Run `node test-presentation.mjs` to check frame pacing, adaptive quality, cached scenery, reduced motion and the handoff to combat.
+
+## Rival Ace
+
+On **Archangel** and **Seraphim**, Azrael intercepts you after every fifth level's boss. A gauntlet triggers one duel after its last ship falls. You keep your current hull, shields and loadout. Dodge the opening pass, let him close from behind, then reverse to get your guns on target. Pause during a duel to see the controls.
+
+| Input | Maneuver |
+| --- | --- |
+| A or D | Dodge left or right. Hold to steer. |
+| AA or DD | Barrel roll in that direction. |
+| AD or DA with Azrael behind you | Start a Split S. Follow four alternating prompts on the gold beat to pull into Scissors and earn the longest firing window. |
+| WW | Engage afterburner for 2.8 seconds. |
+| WW again during afterburner | With Azrael behind you, loop onto his tail. |
+| Hold S during afterburner | With Azrael behind you, brake for 0.3 seconds to force an overshoot. |
+
+Touch controls use the same sequences. Autopilot handles reversals and lets you take over. With manual gunnery, hold Space or Fire when you have the shot.
+
+Azrael matches your highest equipped weapon level, including orb weapons. He learns your dodge direction and favorite reversals across encounters in a run. Each 10% of hull lost increases his speed and triggers a purple phase shield. It lasts 1.5 seconds on the first encounter and gains half a second per return. He retreats at 10% hull. A new run resets his history.
+
+Run `node test-rival.mjs` to check encounter gates, maneuver timing, phase shields, escape and autopilot.
