@@ -86,6 +86,7 @@ window.IcarusSystems=class {
         const {id,name,color,effect}=node.part;
         s.disabledSystems[id]=true;
         if(id==='shield')s.wardActive=false;
+        g.destruction?.blast(node.x,node.y,15,color,'vent');
         g.spawnBurst(node.x,node.y,color,23);
         g.spawnShockwave(node.x,node.y,color,44,.35);
         g.sound.playExplosion(node.x*2/g.width-1,1);

@@ -1401,6 +1401,8 @@
             <p>Each combat second earns 1 XP. Higher levels shorten response times.</p>
         </footer>
     </dialog>
+    <script defer src="engine/destruction.js"></script>
+    <script defer src="engine/ordnance.js"></script>
     <script defer src="engine/escorts.js"></script>
     <script defer src="engine/squadron.js"></script>
     <dialog id="galactic-map" aria-label="Galactic War"><div id="stellar-root"></div></dialog>
@@ -5407,6 +5409,7 @@
                 this.terrain?.reset();
                 this.director?.reset();
                 this.squadron?.reset();
+                this.destruction?.reset();
                 this.logbook?.reset();
                 this.promotion=null;
                 this.events=window.IcarusEvents ? new window.IcarusEvents(this,mulberry32(hashSeed('events|'+seedText+'|'+this.modeSelect.value+'|'+this.difficulty.rows))) : null;
@@ -6378,6 +6381,7 @@
                 this.roundControlMode = this.controlMode;
                 this.resetControlInput();
                 this.waveIndex = 0;
+                this.destruction?.reset();
                 this.currentRung = this.missionRung(roundNum);
                 this.planPassage();
                 this.boss = null;
@@ -6575,6 +6579,7 @@
                     this.defeatBoss();
                     return;
                 }
+                this.destruction?.capital(ship);
                 this.score+=this.awardScore(1250*this.round);
                 if(b.finalFormation && survivors.length===1){
                     survivors[0].wardActive=false;this.systems?.place(survivors[0],0);
@@ -6930,6 +6935,7 @@
                 if(distance<=e.radius+p.radius){
                     e.dead=true;
                     this.spawnShockwave(e.x,e.y,e.color,48,.32);
+                    this.destruction?.blast(e.x,e.y,13,e.color,'vent');
                     this.spawnBurst(e.x,e.y,e.color,16);
                     this.damagePlayer(23+this.round,'Dark Diver',e);
                 }else if(e.age>6 || e.y>this.height+24 || e.x< -24 || e.x>this.width+24){
@@ -7069,6 +7075,7 @@
                 e.y=Math.max(16,Math.min(this.height-40,e.y));
                 e.vx=(e.x-px)/dt;e.vy=(e.y-py)/dt;
                 if(Math.hypot(e.x-this.player.x,e.y-this.player.y)<this.player.radius+e.radius){
+                    this.destruction?.fighter(e);
                     this.damagePlayer(26,'Escort collision',e);e.dead=true;
                 }
             }
@@ -7969,6 +7976,7 @@
                 const size=Math.min(6,b.level)+Math.log2(1+Math.max(0,b.level-6));
                 const radius=flak?(32+7*size)*(b.path==='cloud'?1.32:1):(29+3*size)*(b.path==='volatile'?1.55:1);
                 const life=flak ? Math.min(2.6,.32+.16*size+(b.level>=6 ? .48 : 0))*(b.path==='linger'?1.45:1) : .18;
+                this.destruction?.blast(b.x,b.y,radius*.51,b.color,'vent');
                 this.spawnBurst(b.x,b.y,b.color,flak?16:10);
                 this.spawnShockwave(b.x,b.y,b.color,radius,.24);
                 this.sound.playShot('airburst');
@@ -8076,6 +8084,7 @@
                     if(b.art==='flak'||b.art==='cherub'){ this.igniteField(b); return false; }
                     const fraction=Math.max(0,Math.min(1,along/len));
                     const ix=x+dx*fraction,iy=y+dy*fraction;
+                    if(!t.dead&&!t.breakable)this.destruction?.blast(ix,iy,b.art==='railgun'?17:7,b.color,'hit',null,b.cryo);
                     if(b.path&&!t.breakable)this.forge.impact(b,ix,iy,t);
                     if(this.bossDeath)return false;
                     if(b.brood)this.launchFlock(ix,iy,this.nearestHostile(ix,iy),2,b.dmg*.21,b.color,true,b.cryo);
@@ -8356,7 +8365,7 @@
 
                 this.beamFlashes.push({
                     x1: ox, y1: oy, x2: ex, y2: ey,
-                    width, color, life: width > 10 ? 0.24 : 0.16, maxLife: width > 10 ? 0.24 : 0.16
+                    width, color, cryo, life: width > 10 ? 0.24 : 0.16, maxLife: width > 10 ? 0.24 : 0.16
                 });
 
                 const dx = Math.cos(angle);
@@ -8453,6 +8462,7 @@
                 if (cryo) e.chillTimer = 2.6;
                 if (e.hp <= 0) {
                     e.dead = true;
+                    this.destruction?.fighter(e);
                     this.relics?.kill(e);
                     this.director?.kill(e);
                     const basePoints = (e.type === "heavy" ? 65 : 35) * this.round;
@@ -8510,6 +8520,7 @@
                     }
                     if(!this.war)this.scrap += Math.round((b.mega ? 18 : 12) * this.player.computed.scrapMult);
                     this.score += this.awardScore((b.mega ? 260 : 180) * this.round);
+                    this.destruction?.blast(hp.x,hp.y,18,b.archetype.accent,'vent');
                     this.spawnBurst(hp.x, hp.y, b.archetype.accent, 28);
                     this.spawnShockwave(hp.x, hp.y, b.archetype.color, 58, 0.55);
                     this.shake = Math.max(this.shake, 7);
@@ -8712,6 +8723,7 @@
                     const radius = 17 + (i % 3) * 12;
                     const x = d.x + Math.cos(angle) * radius;
                     const y = d.y + Math.sin(angle) * radius * 0.72;
+                    this.destruction?.blast(x,y,14+i*1.4,d.archetype.accent,'vent');
                     this.spawnBurst(x, y, i % 2 ? d.archetype.color : d.archetype.accent, 20);
                     this.spawnShockwave(x, y, d.archetype.accent, 54 + i * 8, 0.42);
                     this.shake = Math.max(this.shake, 5 + i * 1.2);
@@ -8726,6 +8738,7 @@
                         const hp = b.hardpoints[i];
                         if (!hp.dead && d.timer >= d.hardpointTimes[i]) {
                             hp.dead = true;
+                            this.destruction?.blast(hp.x,hp.y,22,d.archetype.accent,'vent');
                             this.spawnBurst(hp.x, hp.y, d.archetype.accent, 34);
                             this.spawnShockwave(hp.x, hp.y, '#ffffff', 82, 0.55);
                             this.shake = Math.max(this.shake, 9);
@@ -8737,6 +8750,7 @@
                 if (!d.finalBlast && d.timer >= d.finalBlastAt) {
                     d.finalBlast = true;
                     if (b) {
+                        this.destruction?.capital(b,true);
                         b.deathHidden = true;
                         for (const hp of b.hardpoints) hp.dead = true;
                     }
@@ -8759,6 +8773,7 @@
             finishBossDeath() {
                 const d = this.bossDeath;
                 if (!d) return;
+                this.destruction?.reset();
                 if(this.logbook)this.logbook.bosses++;
                 this.squadron?.save();
                 this.relics?.clearBattle();
@@ -8971,6 +8986,7 @@
                 p.hp=0;
                 this.state='cinematic';
                 this.resetControlInput();
+                this.destruction?.reset();
                 this.sound.playDeathCue();
                 this.syncManualControls();
                 this.dom.bossHud.classList.add('hidden');
@@ -9160,6 +9176,7 @@
                         c.beginPath();c.moveTo(q.x,q.y);c.lineTo(q.x-q.vx*.047,q.y-q.vy*.047);c.stroke();
                     }
                 }
+                this.destruction?.player(c,d);
                 const blast=t-7.25;
                 if(blast>=0 && blast<1){
                     c.globalAlpha=(1-blast)**3;
@@ -9379,6 +9396,7 @@
                 if(i<0 || !b.breakable) return;
                 if(this.logbook){this.logbook.connect();this.logbook.intercepts++}
                 this.enemyBullets.splice(i,1);
+                this.destruction?.blast(b.x,b.y,12,b.color);
                 this.spawnBurst(b.x,b.y,b.color,7);
                 this.spawnShockwave(b.x,b.y,'#e0f2fe',19,.16);
             }
@@ -9476,6 +9494,7 @@
                     }
 
                     if (Math.hypot(e.x - this.player.x, e.y - this.player.y) < e.radius + this.player.radius) {
+                        this.destruction?.fighter(e);
                         this.damagePlayer(18,'Ship collision',e);
                         e.dead = true;
                     } else if (e.y > this.height + 24) {
@@ -9846,6 +9865,7 @@
                                 this.shake = Math.max(this.shake, 5);
                                 this.spawnBurst(h.x, Math.min(this.height - 30, this.player.y), h.color, 10);
                             } else {
+                                this.destruction?.blast(h.x,h.y,h.radius*.57,h.color,'vent');
                                 this.spawnBurst(h.x, h.y, h.color, 30);
                                 this.spawnShockwave(h.x, h.y, h.color, h.radius * 1.45, 0.48);
                                 this.shake = Math.max(this.shake, 8);
@@ -10068,6 +10088,7 @@
 
             triggerSplash(x, y, radius, dmg, color) {
                 this.clearShots((px,py,r)=>Math.hypot(px-x,py-y)<=radius+r);
+                this.destruction?.blast(x,y,Math.min(24,radius*.39),color,'vent');
                 this.spawnBurst(x, y, color, 8);
                 for (const e of this.enemies) {
                     if (!e.dead && Math.hypot(e.x - x, e.y - y) <= radius) {
@@ -10251,6 +10272,7 @@
                     if (this.bossNoticeTimer <= 0) this.dom.bossNotice.classList.add('hidden');
                 }
 
+                if(this.state==='playing'||(this.bossDeath&&this.state==='cinematic'))this.destruction?.tick(dt);
                 // Compute forward-motion warp multiplier:
                 // Surges exponentially on boss arrival, persists through the fight,
                 // and accelerates further as the boss takes damage until defeated.
@@ -10476,7 +10498,7 @@
                 // Camera impulse is applied to the world only; DOM telemetry remains stable.
                 ctx.save();
                 if (this.shake > 0.05) {
-                    const amount = Math.min(12, this.shake);
+                    const amount = this.sky.reduced?0:Math.min(this.bossDeath?7:12, this.shake);
                     this.shakeX = (this.fxRng() - 0.5) * amount * 2;
                     this.shakeY = (this.fxRng() - 0.5) * amount * 1.5;
                     ctx.translate(this.shakeX, this.shakeY);
@@ -10547,6 +10569,7 @@
                 }
 
                 for (const arc of this.lightningArcs) {
+                    if(this.ordnance){this.ordnance.lightning(ctx,arc);continue}
                     ctx.strokeStyle = arc.color;
                     ctx.lineWidth = 2.5;
                     ctx.beginPath();
@@ -10559,6 +10582,7 @@
                 }
 
                 for (const beam of this.beamFlashes) {
+                    if(this.ordnance){this.ordnance.beam(ctx,beam);continue}
                     const ratio = Math.max(0, beam.life / beam.maxLife);
                     ctx.save();
                     ctx.lineCap = 'round';
@@ -10595,6 +10619,7 @@
                     else if(!this.director?.encounter?.drawEntrance(ctx,this.boss))this.drawBoss(ctx, this.boss);
                 }
 
+                if(this.state==='playing'||this.bossDeath)this.destruction?.draw(ctx);
                 // Keep crossing defenders and launching Divers visible over the hull.
                 for(const e of this.enemies)if(!e.dead && (e.diver || e.guard))this.drawEnemy(ctx,e);
 
@@ -10625,6 +10650,7 @@
 
                 for (const b of this.playerBullets) {
                     if(b.escort&&this.squadron?.art){this.squadron.art.round(ctx,b);continue;}
+                    if(this.ordnance?.friendly(ctx,b))continue;
                     if(b.art){this.drawRelic(ctx,b);continue;}
                     if (b.isMissile) {
                         this.drawMissile(ctx, b);
@@ -10648,6 +10674,7 @@
                 }
 
                 for (const b of this.enemyBullets) {
+                    if(this.ordnance){this.ordnance.hostile(ctx,b);continue}
                     ctx.save();
                     ctx.translate(b.x, b.y);
                     if(b.alien){ ctx.restore(); this.drawAlienShot(ctx,b); continue; }
@@ -10697,9 +10724,9 @@
                     ctx.save();
                     const ratio = Math.max(0, sw.life / sw.maxLife);
                     ctx.globalCompositeOperation = 'lighter';
-                    ctx.globalAlpha = ratio * 0.75;
+                    ctx.globalAlpha = ratio * (this.bossDeath?.19:this.sky.reduced?.38:.63);
                     ctx.strokeStyle = sw.color;
-                    ctx.lineWidth = 1 + ratio * 4;
+                    ctx.lineWidth = 1 + ratio * (this.bossDeath?1.25:3);
                     ctx.shadowColor = sw.color;
                     ctx.shadowBlur = 14;
                     ctx.beginPath();
@@ -10721,7 +10748,8 @@
                 this.events?.drawDisruption(ctx);
                 this.drawPulseHeat(ctx,this.player);
 
-                for (const pt of this.particles) {
+                if(this.destruction)this.destruction.particles(ctx,this.particles);
+                else for (const pt of this.particles) {
                     const ratio = Math.max(0, pt.life / (pt.maxLife || 0.6));
                     ctx.save();
                     ctx.globalCompositeOperation = 'lighter';
@@ -10766,7 +10794,8 @@
                 if (this.screenFlash > 0.005) {
                     ctx.save();
                     ctx.globalCompositeOperation = 'lighter';
-                    ctx.globalAlpha = Math.min(0.52, this.screenFlash);
+                    const peak=this.sky.reduced ? .07 : this.bossDeath ? .12 : .42;
+                    ctx.globalAlpha = Math.min(peak, this.screenFlash);
                     ctx.fillStyle = this.screenFlashColor;
                     ctx.fillRect(0, 0, this.width, this.height);
                     ctx.restore();
@@ -10783,7 +10812,7 @@
                 ctx.globalCompositeOperation = 'lighter';
 
                 // The core collapses inward immediately before the final rupture.
-                if (d.timer >= d.collapseStart && d.timer < d.finalBlastAt) {
+                if (!this.destruction && d.timer >= d.collapseStart && d.timer < d.finalBlastAt) {
                     const p = (d.timer - d.collapseStart) / Math.max(0.1, d.finalBlastAt - d.collapseStart);
                     ctx.globalAlpha = 0.25 + p * 0.65;
                     ctx.strokeStyle = d.archetype.accent;
@@ -10799,7 +10828,7 @@
                 if (d.finalBlast) {
                     const t = d.timer - d.finalBlastAt;
                     const fade = Math.max(0, 1 - t / 1.85);
-                    ctx.globalAlpha = fade * 0.82;
+                    ctx.globalAlpha = fade * (this.destruction ? .18 : .82);
                     ctx.strokeStyle = d.archetype.accent;
                     ctx.fillStyle = d.archetype.color;
                     ctx.shadowColor = d.archetype.accent;
@@ -11066,6 +11095,7 @@
                             ctx.fillStyle = '#ffffff';
                             ctx.globalAlpha = alpha * 0.88;
                             ctx.fillRect(h.x - 1, 0, 2, this.height);
+                            this.ordnance?.column(ctx,h);
                         }
                     } else {
                         const radius = h.active ? h.radius * (1 + (0.38 - h.life) * 1.8) : h.radius;
@@ -11283,7 +11313,7 @@
                     ctx.globalAlpha=fade*.62*(1-age/.105);
                     ctx.beginPath();ctx.ellipse(x,0,r*.22,r,0,0,2*Math.PI);ctx.stroke();
                 }
-                if(b.age<.085){
+                if(b.age<.085&&!this.sky.reduced){
                     ctx.globalAlpha=1-b.age/.085;
                     const flash=ctx.createRadialGradient(0,0,0,0,0,29);
                     flash.addColorStop(0,'#ffffff');flash.addColorStop(.3,tint);flash.addColorStop(1,tint+'00');
@@ -11292,6 +11322,7 @@
                 if(!b.spent){
                     ctx.translate(length,0);ctx.globalAlpha=.48;ctx.strokeStyle=tint;
                     ctx.beginPath();ctx.moveTo(-36,-13);ctx.lineTo(6,0);ctx.lineTo(-36,13);ctx.stroke();
+                    if(this.ordnance){ctx.restore();return}
                     ctx.globalAlpha=1;ctx.shadowColor=tint;ctx.shadowBlur=10;
                     ctx.fillStyle=tint;ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-7,-5);
                     ctx.lineTo(-30,0);ctx.lineTo(-7,5);ctx.fill();
@@ -12289,9 +12320,9 @@
                 const bossScale = (b.visualScale || 1) * pulse;
                 ctx.scale(bossScale, bossScale);
 
-                window.IcarusFactions?.mark(ctx,window.IcarusFactions.byId(id),b.radius/(b.visualScale||1),true);
+                if(!this.bossDeath)window.IcarusFactions?.mark(ctx,window.IcarusFactions.byId(id),b.radius/(b.visualScale||1),true);
                 // Phase rings communicate escalating power before the attack even begins.
-                if (phase >= 2) {
+                if (phase >= 2 && !this.bossDeath) {
                     ctx.save();
                     ctx.rotate(this.elapsed * (phase === 3 ? -0.8 : 0.45));
                     ctx.strokeStyle = accent;
@@ -12312,7 +12343,7 @@
                     ctx.restore();
                 }
 
-                if (b.wardActive) {
+                if (b.wardActive && !this.bossDeath) {
                     ctx.save();
                     ctx.globalCompositeOperation = 'lighter';
                     ctx.rotate(-this.elapsed * 0.72);
@@ -12351,8 +12382,9 @@
                     ctx.restore();
                 }
 
-                if(b.genes)this.drawBossEvolution(ctx,b);
+                if(b.genes&&!this.bossDeath)this.drawBossEvolution(ctx,b);
                 const detailed=this.flagships?.draw(ctx,b,this.elapsed,this.sky.reduced);
+                if(detailed&&this.bossDeath)this.destruction?.breach(ctx,b,this.bossDeath);
                 if(!detailed){
                     ctx.drawImage(this.fleetPlate(id,col,accent),-64,-64,128,128);
                     ctx.save();
@@ -12370,7 +12402,7 @@
                     ctx.restore();
                 }
 
-                this.command?.draw(ctx,b,detailed);
+                if(!this.bossDeath)this.command?.draw(ctx,b,detailed);
                 if (!detailed && (phase >= 3 || this.bossDeath)) {
                     ctx.strokeStyle = 'rgba(255,255,255,0.68)';
                     ctx.lineWidth = 1.1;
@@ -12565,8 +12597,11 @@
                 game.squadron.bind();
             }
             if(window.IcarusFlagships)game.flagships=new window.IcarusFlagships([...BOSS_ARCHETYPES,...MEGA_BOSSES],BAY_NAMES);
+            if(window.IcarusDestruction)game.destruction=new window.IcarusDestruction(game);
+            if(window.IcarusOrdnance)game.ordnance=new window.IcarusOrdnance(game);
             if(window.IcarusStarfighter){
                 game.rig=new window.IcarusStarfighter();
+                game.rig.ordnance=game.ordnance;
                 game.rig.bindInspection(game);
             }else document.getElementById('inspect-frame').style.display='none';
             if(window.IcarusAirframes)game.airframes=new window.IcarusAirframes();

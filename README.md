@@ -291,3 +291,11 @@ Four locations have signature sequences. The hangar and the approach indicator i
 The flight's existing enemies supply the cathedral hangars. The flare and collapse use existing hazard slots on timed flights. Boss entrance animations stay inside the usual invulnerability window. The game falls back to its standard entrance when the carrier artwork is unavailable.
 
 Run `node test-encounters.mjs` to verify launch counts, fixed battery lanes, difficulty budgets, encounter handoff and the artwork fallback.
+
+### Weapon effects and wreckage
+
+Open **Inspect** in the hangar and select **Test fire** to preview the equipped weapons. The same high-resolution artwork appears during combat. Incoming rounds with four white brackets can be intercepted. The brackets turn amber as a mine arms. All trails, exhaust, sparks and debris are visual effects. The original collision shapes determine hits.
+
+The final blow splits fighters and flagships into pieces of their own hull. Fractured armor, secondary explosions and a collapsing core follow the boss cinematic clock. Reduced motion suppresses flying wreckage and camera shake. The player breakup still lasts ten seconds.
+
+Run `node test-effects.mjs` to check effect lifetimes, reduced motion, draw state, cache limits and projectile rendering.

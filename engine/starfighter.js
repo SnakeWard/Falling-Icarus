@@ -121,6 +121,26 @@ function forgeGun(b,type,tint,caseArt){
         }
         if(type==='rail')trace(b,'M0 -13V-3',null,tint,.41);
     }
+    // Fit a ferrule, cooling ribs or paired focusing prongs to the actual bore.
+    if(!bow&&!rack&&type!=='lens'&&type!=='rose'){
+        const end=type==='rail'?-14.2:tube?-8.5:-11;
+        b.save();b.translate(0,end);
+        if(type==='rail'||type==='pulse'){
+            for(const side of [-1,1]){
+                b.save();b.scale(side,1);
+                trace(b,'M.58 6L1.25 -.7L1.9 -1.3L2 3L1.48 6Z',gold,ink,.16);
+                trace(b,'M1.34 4L1.58 .17',null,tint,.34);
+                b.restore();
+            }
+        }else{
+            b.fillStyle=ink;b.fillRect(-2.22,.65,4.44,1.7);
+            b.fillStyle=gold;b.fillRect(-2.32,.79,4.64,.46);
+            for(let i=0;i<n;i++){
+                b.fillStyle=tint;b.fillRect(-1.78+3.7*i/n,1.55,2.6/n,.34);
+            }
+        }
+        b.restore();
+    }
     if(caseArt){
         b.drawImage(caseArt,-2.2,-3.9,4.4,10.45);
         glow(b,0,.2,.82,2.64,tint,.86);
@@ -237,18 +257,45 @@ class Starfighter{
         if(small)c.scale(.63,.54);
         c.translate(0,kick*(small?1:2.05));
         c.drawImage(art,-12,-16,24,24);
+        if(type==='rotary'){
+            // Travelling highlights on the spinning barrel cluster.
+            c.save();c.translate(0,-8.35);
+            for(let j=0;j<3;j++){
+                const phase=j*tau/3+clamp(1-age/.26)*4;
+                if(Math.cos(phase)<0)continue;
+                c.fillStyle=kick?pearl:brass;c.fillRect(1.56*Math.sin(phase)-.13,0,.26,3.42);
+            }
+            c.restore();
+        }
         if(heat)glow(c,0,-6,3,6,'#ff5528',heat*.9);
-        if(preview&&!small&&age<.29){
+        if(preview&&age<.29){
             const travel=age/.29,spread=type==='scatter'||type==='rack'||type==='salvo';
-            for(let i=spread?-1:0;i<=(spread?1:0);i++){
+            const id=item.base||item.id;
+            if(this.ordnance&&(type==='lens'||id==='cryo_laser')){
+                this.ordnance.beam(c,{x1:0,y1:muzzle,x2:0,y2:muzzle-24,width:2,color,life:1-travel,maxLife:1,cryo:id==='cryo_laser'});
+            }else if(this.ordnance&&type==='fork'){
+                this.ordnance.lightning(c,{x1:0,y1:muzzle,x2:1,y2:muzzle-21,color,life:(1-travel)*.18});
+            }else for(let i=spread?-1:0;i<=(spread?1:0);i++){
                 const y=muzzle-2-18*travel,x=i*(1.6+travel*4);
-                glow(c,x,y,1.37,type==='rail'?7:3.1,color,1-travel);
-                glow(c,x,y,.46,2,pearl,1-travel);
+                if(this.ordnance){
+                    c.save();c.globalAlpha*=clamp((1-travel)*3);
+                    c.translate(x,y);c.rotate(i*.19);c.scale(.43,.43);
+                    this.ordnance.plate(c,id==='missile_barrage'?'heavyMissile':id,color);
+                    c.restore();
+                }else glow(c,x,y,1.37,type==='rail'?7:3.1,color,1-travel);
             }
         }
         if(kick){
-            glow(c,0,muzzle,5,7,color,kick);
-            glow(c,0,muzzle-3,1.4,7,pearl,kick);
+            const energy=type==='rail'||type==='lens'||type==='pulse';
+            c.save();c.translate(0,muzzle);
+            glow(c,0,0,energy?8:5,4,color,kick);
+            glow(c,0,-3,1.4,energy?10:6,pearl,kick);
+            if(energy)glow(c,0,0,11,.42,color,kick);
+            else{
+                c.globalAlpha*=kick;
+                trace(c,'M0 -7L.8 -1L4 -3L1 0L0 1L-1 0L-4 -3L-.8 -1Z',pearl,color,.25);
+            }
+            c.restore();
         }
         c.restore();
     }
