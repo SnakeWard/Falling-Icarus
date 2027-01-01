@@ -10,6 +10,8 @@ Choose Mortal, Guardian, Archangel or Seraphim. Higher difficulties add enemy ro
 
 On your first flight, choose who steers and who fires: you, the autopilot or a mix. Flying manually raises the score multiplier. Change it before any round in the hangar's CTRL tab.
 
+Open **Enemy intel** in the hangar to inspect all nine enemy ships and nine bosses. Choose **Bosses** and select a phase to see the armor open, locate the reactor and review each flagship’s weapons and weaknesses. Watch their firing cues and learn which shots you can intercept. The viewer starts paused if your device prefers reduced motion.
+
 ## Galactic War
 
 Select **Galactic War** on the title screen and choose a difficulty. Explore a front, pick an orbit, survey the planet and prepare your ship. Drag and pinch or use the zoom buttons, mouse wheel and system picker. Each of the 18 systems pairs a battlefield with a flagship. Win a sortie to advance along the highlighted routes. Capture either relay to open the capital. Capturing both further weakens its hull and removes the rotating shield reinforcements.

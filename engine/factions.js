@@ -47,7 +47,7 @@ function incoming(g,e,dmg){
 function rival(h,side){
     return houses[(houses.indexOf(h)+(side===1?1:2))%3];
 }
-function mark(c,h,size,capital=false,armored=false){
+function mark(c,h,size,capital=false,armored=false,detailed=false){
     if(!h)return;
     c.save();c.scale(size/14,size/14);
     c.lineJoin='round';c.strokeStyle=h.color;c.fillStyle='#151224';
@@ -60,9 +60,18 @@ function mark(c,h,size,capital=false,armored=false){
         }
         c.translate(0,-16);c.scale(.36,.36);
     }else{
-        c.lineWidth=1.2;c.fill(h.fins);c.stroke(h.fins);
+        if(detailed){
+            // Keep the movable shoulders and wings clear of the house livery.
+            c.lineWidth=1.4;
+            for(let side=-1;side<=1;side+=2){
+                c.beginPath();c.moveTo(side*16,-6);c.lineTo(side*19,0);c.lineTo(side*16,6);c.stroke();
+            }
+        }else{
+            c.lineWidth=1.2;c.fill(h.fins);c.stroke(h.fins);
+        }
         if(armored){c.lineWidth=2;c.beginPath();c.arc(0,0,15,.4,Math.PI-.4);c.stroke()}
-        c.translate(0,-7);c.scale(.54,.54);
+        if(detailed){c.translate(0,-11);c.scale(.42,.42)}
+        else{c.translate(0,-7);c.scale(.54,.54)}
     }
     c.lineWidth=1.7;c.fill(h.emblem);c.stroke(h.emblem);
     c.fillStyle=h.color;c.fillRect(-1.5,-7,3,5);c.restore();

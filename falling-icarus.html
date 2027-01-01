@@ -734,6 +734,90 @@
         @media(max-width:720px){#flight-log .flight-body{display:block;padding:0 10px 12px}#flight-log aside{position:static}#flight-log canvas{height:36dvh}#flight-log table{font-size:11px}}
         #sector-rule{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);max-width:98%;width:max-content;pointer-events:none;background:#040d1cd9;color:#b2dcea;font:10px/1.35 system-ui;letter-spacing:.02em;padding:1px 6px;border-radius:5px;text-align:center}
         #sector-intel{font:10px/1.3 system-ui;color:#8ad7ec}
+        /* Preserve access to equipment when support controls take a second row. */
+        #screen-hangar{overflow-y:auto}
+        #hangar-body{min-height:170px}
+        #hangar-intel{container-type:inline-size}
+        .war-support{display:flex;gap:4px;flex-wrap:wrap}
+        @container (max-width:385px){
+            .war-support{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+            .war-support #nemesis-open{grid-column:1/-1}
+        }
+        #fleet-open{cursor:pointer;font:600 10px system-ui;padding:2px 5px;color:#ffdda1;border:1px solid #896b44;border-radius:5px;background:#281e18}
+        #fleet-intel{
+            margin:auto;width:min(770px,96vw);max-width:96vw;max-height:94dvh;overflow:auto;padding:0;
+            background:linear-gradient(118deg,#0a1425,#070c17 70%);color:#edf1fa;border:1px solid #967952;
+            border-radius:12px;box-shadow:0 26px 70px #000b;font:14px/1.48 system-ui;text-align:left
+        }
+        #fleet-intel::backdrop{background:#01040cd9;backdrop-filter:blur(5px)}
+        #fleet-intel button{cursor:pointer;color:inherit}
+        #fleet-intel button:focus-visible{outline:2px solid #ffe0a2;outline-offset:1px}
+        #fleet-intel header{display:flex;align-items:center;gap:16px;padding:11px 20px;color:#efcf96;border-bottom:1px solid #9e824538}
+        #fleet-intel h2{margin:0;text-transform:uppercase;font:600 15px Georgia,serif;letter-spacing:.21em}
+        #fleet-intel header::after{content:"";height:1px;flex:1;background:linear-gradient(to right,#ad854e77,transparent)}
+        #fleet-intel [data-dismiss]{order:1;border:none;background:none;font:24px/32px system-ui;width:32px}
+        #fleet-intel section{display:grid;grid-template-columns:54% 1fr;align-items:center}
+        #fleet-intel article{padding:22px 32px 22px 4px}
+        #fleet-intel [data-info="role"],#fleet-intel h4{color:var(--tint);text-transform:uppercase;letter-spacing:.14em;font:700 11px/1.4 system-ui}
+        #fleet-intel h3{margin:5px 0 20px;color:#fff5da;letter-spacing:.025em;font:46px/1.08 Georgia,serif}
+        #fleet-intel h4{margin:15px 0 4px}
+        #fleet-intel [data-info="weapon"]{color:#e9d6b9}
+        #fleet-intel p{margin:0;color:#c0cede}
+        #fleet-intel [data-fleet-play]{margin-top:18px;border:1px solid #3e4b5f;background:#111c2c;color:#dfe8f3;border-radius:6px;padding:6px 13px;font:600 12px system-ui}
+        .fleet-dial{position:relative;aspect-ratio:1;isolation:isolate;background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--tint) 20%,transparent),transparent)}
+        .fleet-dial::before,.fleet-dial::after{content:"";position:absolute;inset:6%;border-radius:50%;border:1px solid #c29f6657;z-index:-1}
+        .fleet-dial::before{inset:4%;border-color:#b1915d30;background:repeating-conic-gradient(#e0b8708a 0 .36deg,transparent .36deg 5deg);mask:radial-gradient(closest-side,transparent 94%,black 94%)}
+        .fleet-dial::after{box-shadow:inset 0 0 0 16px #0d132144,inset 0 0 0 17px #bb91482b}
+        .fleet-dial canvas{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 6px #0009)}
+        #fleet-intel nav{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;border-top:1px solid #a0835344;padding:14px;background:#040914}
+        #fleet-intel [data-model]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#101827;border:1px solid #354053;border-radius:7px;padding:9px 0;color:#c7d1df;font:15px Georgia,serif}
+        #fleet-intel [data-model] img{width:42px;height:42px;object-fit:contain}
+        #fleet-intel [data-model]:disabled{opacity:.35;cursor:default}
+        #fleet-intel [aria-pressed="true"]{border-color:var(--tint);color:var(--tint);background:color-mix(in srgb,var(--tint) 9%,#0b1220)}
+        #fleet-intel button:enabled:hover,#fleet-open:hover{filter:brightness(1.28)}
+        @media(max-width:660px){
+            #fleet-intel header{padding:6px 15px}
+            #fleet-intel section{display:block}
+            .fleet-dial{width:min(80%,32dvh);margin:4px auto}
+            #fleet-intel article{padding:4px 20px 12px;font-size:13px}
+            #fleet-intel h3{font-size:32px;margin:2px 0 9px}
+            #fleet-intel h4{margin:10px 0 3px}
+            #fleet-intel [data-fleet-play]{margin-top:10px}
+            #fleet-intel nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:9px}
+            #fleet-intel [data-model]{flex-direction:row;gap:6px;font-size:15px;padding:5px 0}
+            #fleet-intel [data-model] img{width:28px;height:28px}
+        }
+        @media(max-width:370px){
+            #fleet-intel [data-model]{font-size:13px;gap:4px}
+            #fleet-intel [data-model] img{width:24px;height:24px}
+        }
+        #fleet-intel [hidden]{display:none}
+        #fleet-intel [data-categories]:not([hidden]),#fleet-intel [data-phases]:not([hidden]){display:flex;align-items:center;gap:5px}
+        #fleet-intel [data-categories] button,#fleet-intel [data-phases] button{border:1px solid #43506a;border-radius:5px;font:600 12px system-ui;background:#101827;color:#c0cede;height:32px;min-width:32px}
+        #fleet-intel [data-categories] button{padding:0 13px}
+        #fleet-intel [data-categories] [aria-pressed="true"],#fleet-intel [data-phases] [aria-pressed="true"]{color:var(--tint);border-color:var(--tint);background:color-mix(in srgb,var(--tint) 12%,#080e1b)}
+        #fleet-intel [data-phases]{margin-top:16px}
+        #fleet-intel [data-phases] span{color:#c0cede;font:600 12px system-ui;margin-right:5px}
+        #fleet-intel.inspecting-boss h3{font-size:clamp(30px,4vw,38px);margin-bottom:15px;line-height:1.04}
+        #fleet-intel.inspecting-boss [data-info="counter"]{font:600 12px/1.4 system-ui;letter-spacing:.08em}
+        #fleet-intel.inspecting-boss [data-fleet-play]{margin-top:11px}
+        @media(max-width:660px){
+            #fleet-intel header{gap:7px;padding:7px 12px}
+            #fleet-intel h2{font-size:12px;letter-spacing:.09em}
+            #fleet-intel [data-categories] button{padding:0 9px}
+            #fleet-intel [data-phases]{margin-top:10px}
+            #fleet-intel [data-phases] button{min-width:36px;height:36px}
+            #fleet-intel.inspecting-boss h3{font-size:26px;margin-bottom:6px}
+            #fleet-intel.inspecting-boss .fleet-dial{width:min(75%,28dvh)}
+            #fleet-intel.inspecting-boss article{padding:2px 16px 10px}
+            #fleet-intel.inspecting-boss [data-model]{font-size:clamp(12px,3.5vw,15px);gap:4px}
+        }
+        @media(max-width:355px){
+            #fleet-intel header::after{display:none}
+            #fleet-intel header{justify-content:space-between}
+            #fleet-intel [data-categories] button{padding:0 7px}
+            #fleet-intel.inspecting-boss [data-model] img{width:21px;height:21px}
+        }
         #squad-open,#squadron-panel button{cursor:pointer;border:1px solid #65759e;color:#ccdfff;background:#18243c;padding:6px 9px;font:600 11px system-ui;border-radius:6px}
         #squad-open{padding:2px 4px;font-size:10px}
         #squadron-panel{margin:auto;width:min(96vw,570px);max-height:88dvh;overflow:auto;background:linear-gradient(145deg,#14223b,#050a17 60%);border:1px solid #8e7954;border-radius:15px;color:#d3e2f6;font:13px/1.4 system-ui}
@@ -757,7 +841,6 @@
         #war-hangar-actions[hidden],#war-briefing{display:none}
         #war-hangar-actions button{flex:1}
         @media(max-height:1000px){
-            #screen-hangar.galactic{overflow-y:auto}
             .galactic #war-briefing{display:block}
             .galactic #hangar-body{min-height:180px}
             .galactic #hangar-intel:not(.expanded)>:not(#war-hangar-actions,.war-support),
@@ -1024,8 +1107,9 @@
                     </div>
                             <div id="sector-intel"></div>
                             <div id="intel-house" style="font-size:10px;line-height:1.35"></div>
-                            <div class="war-support" style="display:flex;gap:4px"><button id="nemesis-open" style="flex:1" type="button" hidden>Command archive</button>
+                            <div class="war-support"><button id="nemesis-open" style="flex:1" type="button" hidden>Command archive</button>
                             <button id="relic-open" type="button" hidden>Reliquary</button>
+                            <button id="fleet-open" type="button" hidden>Enemy intel</button>
                             <button id="squad-open" type="button" hidden>Squadron</button></div>
                 </div>
 
@@ -1197,6 +1281,39 @@
     <script defer src="engine/war-rules.js"></script>
     <script defer src="engine/galaxy-map.js"></script>
     <script defer src="engine/galaxy.js"></script>
+    <script defer src="engine/flagships.js"></script>
+    <script defer src="engine/fleet.js"></script>
+    <dialog id="fleet-intel" aria-labelledby="fleet-title">
+        <header>
+            <h2 id="fleet-title">Enemy intel</h2>
+            <div data-categories hidden role="group" aria-label="Enemy class">
+                <button type="button" data-category="ships" disabled>Ships</button>
+                <button type="button" data-category="bosses" disabled>Bosses</button>
+            </div>
+            <button type="button" data-dismiss aria-label="Close enemy intel">×</button>
+        </header>
+        <section>
+            <div class="fleet-dial"><canvas width="800" height="800" aria-hidden="true"></canvas></div>
+            <article aria-live="polite">
+                <div data-info="role"></div>
+                <h3 data-info="title"></h3>
+                <h4 data-info="weapon"></h4>
+                <p data-info="cue"></p>
+                <h4 data-info="response"></h4>
+                <p data-info="counter"></p>
+                <div data-phases hidden role="group" aria-label="Preview boss phase">
+                    <span>Phase</span>
+                    <button type="button" data-intel-phase="1">1</button>
+                    <button type="button" data-intel-phase="2">2</button>
+                    <button type="button" data-intel-phase="3">3</button>
+                    <button type="button" data-intel-phase="4">4</button>
+                    <button type="button" data-intel-phase="5">5</button>
+                </div>
+                <button type="button" data-fleet-play>Pause animation</button>
+            </article>
+        </section>
+        <nav aria-label="Inspect enemy"></nav>
+    </dialog>
     <script defer src="engine/encounters.js"></script>
     <script defer src="engine/director.js"></script>
     <script defer src="engine/terrain.js"></script>
@@ -4964,7 +5081,7 @@
 
                 // Keyboard equivalents keep every override fully playable on desktop.
                 window.addEventListener('keydown', (e) => {
-                    if(this.galaxy?.dialog.open||this.forge?.panel.open||this.hall.panel.open||e.target?.hasAttribute?.('data-hall'))return;
+                    if(this.fleet?.panel?.open||this.galaxy?.dialog.open||this.forge?.panel.open||this.hall.panel.open||e.target?.hasAttribute?.('data-hall'))return;
                     if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.matches?.('input,textarea,select')){
                         this.forge?.open();return;
                     }
@@ -6338,6 +6455,7 @@
                         ship.corePulse=1;
                         b.attackName=ship.intent.name;
                         if(!ship.warning){
+                            this.flagships?.fire(ship,this.elapsed);
                             this.fireEvolvedVolley(ship,ship.intent);
                             ship.attackTimer=(ship.wardActive?3.6:2.55-.24*ship.phase)/this.difficulty.fire;
                         }
@@ -6544,6 +6662,7 @@
                 const burst=h.burst,gun=burst.gatling;
                 burst.wait-=dt;
                 if(burst.wait>0)return;
+                this.flagships?.fire(h,this.elapsed);
                 const aim=Math.atan2(h.mark.y-h.y,h.mark.x-h.x);
                 if(gun){
                     const target=Math.atan2(this.player.y-h.y,this.player.x-h.x);
@@ -6564,6 +6683,7 @@
 
             fireBay(b,h){
                 const p=this.player,id=b.archetype.id;
+                this.flagships?.fire(h,this.elapsed);
                 const aim=Math.atan2(h.mark.y-h.y,h.mark.x-h.x);
                 const dx=Math.cos(aim),dy=Math.sin(aim),dmg=12+this.round;
                 const shot=(kind,a,speed,radius,color,extra={})=>this.spawnEnemyBullet({
@@ -8150,6 +8270,7 @@
                 if (e.dead) return;
                 const priorHealth=e.hp;
                 e.hp -= window.IcarusFactions?.incoming(this,e,dmg) ?? dmg;
+                if(e.hp<priorHealth)this.fleet?.impact(e,this.elapsed);
                 this.logbook?.deal(priorHealth,e.hp,e);
                 if (cryo) e.chillTimer = 2.6;
                 if (e.hp <= 0) {
@@ -8986,6 +9107,7 @@
             }
 
             fireAlien(e) {
+                this.fleet?.fire(e,this.elapsed);
                 // A charged lance always follows its visible aim line.
                 const mutate=this.mutationDue(e);
                 if(e.genes)e.shots++;
@@ -9393,6 +9515,7 @@
             }
 
             executeBossAttack(b, attack) {
+                this.flagships?.fire(b,this.elapsed);
                 const phase = attack.phase ?? b.phase;
                 const mega = b.mega;
                 const phaseSpeed = 1 + Math.min(0.32, (phase - 1) * 0.075);
@@ -11752,6 +11875,8 @@
 
             // Cache high-resolution heraldry. Only light, damage and motion change per frame.
             fleetPlate(id, light, accent, small = false) {
+                const portrait=!small&&this.flagships?.portrait(id);
+                if(portrait)return portrait;
                 this.fleetArt ??= new Map();
                 const key = [id, light, accent].join('/');
                 if (this.fleetArt.has(key)) return this.fleetArt.get(key);
@@ -12020,16 +12145,19 @@
                     ctx.restore();
                 }
                 const enemyColor = e.chillTimer > 0 ? '#67e8f9' : e.color;
-                const r = e.radius * 1.55;
-                const flame = 6 + Math.sin(this.elapsed * 22 + e.phase) * 2;
-                ctx.fillStyle = enemyColor;
-                for(const side of [-1,1]){
-                    const x = side * e.radius * .46;
-                    ctx.beginPath();
-                    ctx.moveTo(x-1.6,-5); ctx.lineTo(x,-9-flame); ctx.lineTo(x+1.6,-5); ctx.fill();
+                const detailed=this.fleet?.draw(ctx,e,this.elapsed,this.sky.reduced);
+                if(!detailed){
+                    const r = e.radius * 1.55;
+                    const flame = 6 + Math.sin(this.elapsed * 22 + e.phase) * 2;
+                    ctx.fillStyle = enemyColor;
+                    for(const side of [-1,1]){
+                        const x = side * e.radius * .46;
+                        ctx.beginPath();
+                        ctx.moveTo(x-1.6,-5); ctx.lineTo(x,-9-flame); ctx.lineTo(x+1.6,-5); ctx.fill();
+                    }
+                    ctx.drawImage(this.fleetPlate(e.type,enemyColor,enemyColor,true),-r,-r,2*r,2*r);
                 }
-                ctx.drawImage(this.fleetPlate(e.type,enemyColor,enemyColor,true),-r,-r,2*r,2*r);
-                window.IcarusFactions?.mark(ctx,e.house,e.radius,false,e.plating&&!(e.solarJam>0));
+                window.IcarusFactions?.mark(ctx,e.house,e.radius,false,e.plating&&!(e.solarJam>0),detailed);
                 if(e.genes)this.drawMutation(ctx,e);
                 if (e.hp < e.maxHp) {
                     ctx.fillStyle = 'rgba(2,6,23,0.8)';
@@ -12097,20 +12225,22 @@
                 }
                 ctx.save();ctx.rotate(Math.atan2(mark.y-h.y,mark.x-h.x)-Math.PI/2);
                 ctx.scale(h.radius/12,h.radius/12);
-                ctx.fillStyle='#08091b';ctx.strokeStyle='#bd9562';ctx.lineWidth=1.4;
-                ctx.beginPath();ctx.arc(0,0,11,0,2*Math.PI);ctx.fill();ctx.stroke();
-                ctx.fillStyle=color;ctx.shadowBlur=5+open*8;ctx.shadowColor=color;
-                ctx.fill(new Path2D('M0 -8L6 -1L4 8H-4L-6 -1Z'));
-                ctx.shadowBlur=0;
-                ctx.fillStyle='#161023';ctx.fill(new Path2D('M0 -5L3 0V9H-3V0Z'));
-                for(const sign of [-1,1]){
-                    ctx.save();ctx.scale(sign,1);ctx.translate(3*open,0);
-                    ctx.fillStyle='#25233f';ctx.strokeStyle='#f1ce85';ctx.lineWidth=1;
-                    const jaw=new Path2D('M2 -12L9 -7L14 -10L12 4L7 13L4 7L6 -1Z');
-                    ctx.fill(jaw);ctx.stroke(jaw);
-                    ctx.fillStyle=color;ctx.fill(new Path2D('M8 -4L11 -5L8 6Z'));
-                    ctx.fillStyle='#ffdf9a';ctx.fillRect(4,7,2,8-open*6);
-                    ctx.restore();
+                if(!this.flagships?.drawBay(ctx,b,h,open,this.elapsed,this.sky.reduced)){
+                    ctx.fillStyle='#08091b';ctx.strokeStyle='#bd9562';ctx.lineWidth=1.4;
+                    ctx.beginPath();ctx.arc(0,0,11,0,2*Math.PI);ctx.fill();ctx.stroke();
+                    ctx.fillStyle=color;ctx.shadowBlur=5+open*8;ctx.shadowColor=color;
+                    ctx.fill(new Path2D('M0 -8L6 -1L4 8H-4L-6 -1Z'));
+                    ctx.shadowBlur=0;
+                    ctx.fillStyle='#161023';ctx.fill(new Path2D('M0 -5L3 0V9H-3V0Z'));
+                    for(const sign of [-1,1]){
+                        ctx.save();ctx.scale(sign,1);ctx.translate(3*open,0);
+                        ctx.fillStyle='#25233f';ctx.strokeStyle='#f1ce85';ctx.lineWidth=1;
+                        const jaw=new Path2D('M2 -12L9 -7L14 -10L12 4L7 13L4 7L6 -1Z');
+                        ctx.fill(jaw);ctx.stroke(jaw);
+                        ctx.fillStyle=color;ctx.fill(new Path2D('M8 -4L11 -5L8 6Z'));
+                        ctx.fillStyle='#ffdf9a';ctx.fillRect(4,7,2,8-open*6);
+                        ctx.restore();
+                    }
                 }
                 if(h.launch&&h.charge){
                     ctx.fillStyle='#ff6c96';ctx.fill(new Path2D('M0 13L-5 3L0 6L5 3Z'));
@@ -12215,23 +12345,26 @@
                 }
 
                 if(b.genes)this.drawBossEvolution(ctx,b);
-                ctx.drawImage(this.fleetPlate(id,col,accent),-64,-64,128,128);
-                ctx.save();
-                ctx.globalCompositeOperation = 'lighter';
-                const heat = phase >= 3 ? '#ff526b' : col;
-                const glow = ctx.createRadialGradient(0,0,1,0,0,19);
-                glow.addColorStop(0,heat); glow.addColorStop(1,'transparent');
-                ctx.globalAlpha = .48 + .18*Math.sin(this.elapsed*5);
-                ctx.fillStyle = glow; ctx.fillRect(-19,-19,38,38);
-                ctx.globalAlpha = 1;
-                ctx.fillStyle = heat;
-                ctx.beginPath(); ctx.arc(0,0,4.5+b.corePulse*3,0,Math.PI*2); ctx.fill();
-                ctx.fillStyle = '#fffbed';
-                ctx.fill(new Path2D('M0 -6L2 0L0 6L-2 0Z'));
-                ctx.restore();
+                const detailed=this.flagships?.draw(ctx,b,this.elapsed,this.sky.reduced);
+                if(!detailed){
+                    ctx.drawImage(this.fleetPlate(id,col,accent),-64,-64,128,128);
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    const heat = phase >= 3 ? '#ff526b' : col;
+                    const glow = ctx.createRadialGradient(0,0,1,0,0,19);
+                    glow.addColorStop(0,heat); glow.addColorStop(1,'transparent');
+                    ctx.globalAlpha = .48 + .18*Math.sin(this.elapsed*5);
+                    ctx.fillStyle = glow; ctx.fillRect(-19,-19,38,38);
+                    ctx.globalAlpha = 1;
+                    ctx.fillStyle = heat;
+                    ctx.beginPath(); ctx.arc(0,0,4.5+b.corePulse*3,0,Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#fffbed';
+                    ctx.fill(new Path2D('M0 -6L2 0L0 6L-2 0Z'));
+                    ctx.restore();
+                }
 
-                this.command?.draw(ctx,b);
-                if (phase >= 3 || this.bossDeath) {
+                this.command?.draw(ctx,b,detailed);
+                if (!detailed && (phase >= 3 || this.bossDeath)) {
                     ctx.strokeStyle = 'rgba(255,255,255,0.68)';
                     ctx.lineWidth = 1.1;
                     for (const side of [-1, 1]) {
@@ -12423,6 +12556,8 @@
                 game.squadron=new window.IcarusSquadron(game,store);
                 game.squadron.bind();
             }
+            if(window.IcarusFlagships)game.flagships=new window.IcarusFlagships([...BOSS_ARCHETYPES,...MEGA_BOSSES],BAY_NAMES);
+            if(window.IcarusFleet)game.fleet=new window.IcarusFleet(game);
             if(window.IcarusTerrain)game.terrain=new window.IcarusTerrain(game);
             if(window.IcarusDirector)game.director=new window.IcarusDirector(game);
             if(window.IcarusBlackBox){

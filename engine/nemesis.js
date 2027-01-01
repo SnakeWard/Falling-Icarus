@@ -82,13 +82,15 @@ window.IcarusNemesis=class {
         return b.nemesis&&!b.group?1-haste(b.nemesis.r)/100:1;
     }
     // Distinctive pennants, rank studs and scars on the repaired hull.
-    draw(c,b){
+    draw(c,b,detailed=false){
         if(!b.nemesis||b.group)return;
         const r=b.nemesis.r;
-        c.save();c.scale(b.radius/44,b.radius/44);
+        c.save();
+        if(!detailed)c.scale(b.radius/44,b.radius/44);
         c.lineJoin='round';c.strokeStyle=palette[r.i];c.fillStyle='#151026';c.lineWidth=1.3;
         for(const side of [-1,1]){
             c.save();c.scale(side,1);
+            if(detailed){c.translate(20,-18);c.scale(.54,.54)}
             const length=7+(r.i%3)*4;
             c.beginPath();c.moveTo(21,-14);c.lineTo(28,-21);c.lineTo(35,-14);
             c.lineTo(33,length);c.lineTo(28,length-6);c.lineTo(23,length);c.closePath();c.fill();c.stroke();
@@ -96,6 +98,7 @@ window.IcarusNemesis=class {
             for(let j=0;j<=tier(r);j++)c.fillRect(26,-14+j*4,4,2);
             c.restore();
         }
+        if(detailed){c.translate(-7,11);c.scale(.65,.65)}
         for(let j=0;j<tier(r);j++){
             const x=-19+13*j;
             c.beginPath();c.moveTo(x,4);c.lineTo(x+4,11);c.lineTo(x,12);c.lineTo(x+7,24);
