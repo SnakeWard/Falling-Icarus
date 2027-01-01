@@ -299,3 +299,19 @@ Open **Inspect** in the hangar and select **Test fire** to preview the equipped 
 The final blow splits fighters and flagships into pieces of their own hull. Fractured armor, secondary explosions and a collapsing core follow the boss cinematic clock. Reduced motion suppresses flying wreckage and camera shake. The player breakup still lasts ten seconds.
 
 Run `node test-effects.mjs` to check effect lifetimes, reduced motion, draw state, cache limits and projectile rendering.
+
+### Boss entrances and graphics
+
+Open **Graphics** on the title screen or pause menu, or use the sliders button beside Solar Scrap in the hangar. Changes apply immediately and are saved in this browser. **Restore defaults** returns to Auto, a 60 FPS limit and the device's motion preference.
+
+| Render quality | Canvas pixel ratio limit | Animated scenery | Particle budget |
+| --- | ---: | --- | ---: |
+| High | 2 | Every rendered frame | 520 |
+| Balanced | 1.5 | Up to 30 FPS | 340 |
+| Low | 1 | Up to 20 FPS | 180 |
+
+**Auto** starts at High. It steps down after two consecutive slow one-second samples and steps back up after eight healthy samples in flight. A fixed preset locks the tier. **Show FPS in flight** displays rendered frames and the active tier. Choose a limit of 30 FPS, 60 FPS or the display refresh rate. Simulation updates remain at 60 Hz. Ships, projectiles, attack warnings and collision hazards draw on each rendered frame, including during Forever War scenery blends.
+
+Each flagship emerges through its own animated crest. The four environmental arrivals use their existing launch points. Capital groups enter together. The reveal and unfolding hangars follow the original invulnerable approach, so the first attack stays on its existing schedule. Turn off **Cinematic boss entrances** to use the short announcement. **Reduced** motion uses this shorter presentation and disables camera shake. The camera shake setting is also available separately.
+
+Run `node test-presentation.mjs` to check frame pacing, adaptive quality, cached scenery, reduced motion and the handoff to combat.

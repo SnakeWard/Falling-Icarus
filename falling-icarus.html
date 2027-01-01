@@ -16,6 +16,49 @@
         [data-hall],#hall-panel button,#hall-panel select,#hall-panel input {
             color:#ffe2a2;background:#161a31;border:1px solid #96723e;border-radius:8px;padding:9px 12px;font:bold 12px Inter,sans-serif;cursor:pointer}
         [data-hall]{margin:6px 0 9px;letter-spacing:.12em;text-transform:uppercase}
+        .flight-tools {display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 9px}
+        .flight-tools [data-hall],.flight-tools [data-graphics],#screen-hangar [data-graphics] {
+            margin:0;padding:8px 10px;letter-spacing:.05em;font:700 11px/1.4 Inter,sans-serif;
+            text-transform:uppercase;cursor:pointer;color:#f9dfa7;background:#0d1426;border:1px solid #83643c;border-radius:7px}
+        .flight-tools button:hover,#screen-hangar [data-graphics]:hover{background:#26334c}
+        #screen-hangar [data-graphics] {padding:8px;display:grid;place-items:center}
+        #graphics-panel {box-sizing:border-box;width:min(438px,calc(100vw - 24px));max-height:calc(100dvh - 28px);
+            overflow:auto;margin:auto;border-radius:16px;padding:clamp(16px,5vw,25px);color:#f4f6ff;
+            background:radial-gradient(ellipse at 18% -4%,#20304b,transparent 46%),linear-gradient(140deg,#0e162b,#060b17);
+            border:1px solid #987548;box-shadow:0 17px 78px #000b,inset 0 0 0 4px #0b1120;
+            font:600 14px/1.4 Inter,system-ui,sans-serif;color-scheme:dark;overscroll-behavior:contain}
+        #graphics-panel::backdrop {background:#010414ba;backdrop-filter:blur(5px)}
+        #graphics-panel header,#graphics-panel footer,#graphics-panel>label{display:flex;align-items:center;gap:10px}
+        #graphics-panel header{padding-bottom:16px;border-bottom:1px solid #b892512f}
+        #graphics-panel h2 {font:normal 29px/1.15 Georgia,serif;color:#fff2d6}
+        #graphics-panel small,#graphics-panel legend {font-size:10px;font-weight:700;letter-spacing:.18em;color:#e9c382;text-transform:uppercase}
+        #graphics-panel output{margin-left:auto;font:11px/1.5 ui-monospace,monospace;text-align:right;color:#a6d8ec}
+        #graphics-panel fieldset{margin:17px 0 8px;min-width:0}
+        #graphics-panel fieldset div {display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:9px 0}
+        #graphics-panel fieldset label {position:relative}
+        #graphics-panel input[type=radio]{position:absolute;z-index:1;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+        #graphics-panel fieldset span,#graphics-panel select,#graphics-panel button {
+            display:block;background:#101c32;color:#d8e5fa;cursor:pointer;border:1px solid #3e526f;border-radius:7px;
+            text-align:center;font:600 13px/1.3 Inter,sans-serif;padding:10px 4px}
+        #graphics-panel :checked+span,#graphics-panel button[data-done] {background:linear-gradient(#ffe8ad,#dfa957);color:#231707;border-color:#ffdf94}
+        #graphics-panel [type=radio]:focus-visible+span,#graphics-panel :focus-visible{outline:2px solid #aee9ff;outline-offset:2px}
+        #graphics-panel p{color:#abbcd4;font-size:12px;font-weight:500;line-height:1.5}
+        #graphics-panel [data-description]{min-height:3em}
+        #graphics-panel>label{justify-content:space-between;min-height:48px;border-top:1px solid #a8bed923;cursor:pointer}
+        #graphics-panel select{padding:7px;min-width:130px}
+        #graphics-panel input[type=checkbox]{appearance:none;background:#27344b;border:1px solid #54617a;
+            width:42px;height:24px;border-radius:20px;cursor:pointer}
+        #graphics-panel input[type=checkbox]::after {content:'';display:block;width:16px;height:16px;margin:3px;border-radius:50%;background:#bccee4}
+        #graphics-panel input[type=checkbox]:checked{background:#d9ad65;border-color:#fad187}
+        #graphics-panel input[type=checkbox]:checked::after{background:#181722;transform:translateX(18px)}
+        #graphics-panel label:has(:disabled){opacity:.48;cursor:default}
+        #graphics-panel footer{margin-top:14px;gap:12px}
+        #graphics-panel button{flex:1;padding:12px 4px}
+        #graphics-panel button:hover,#graphics-panel fieldset label:hover span{filter:brightness(1.15)}
+        #graphics-meter{position:absolute;bottom:6px;left:8px;pointer-events:none;z-index:12;
+            color:#b5ebf3;font:600 10px/1.6 monospace;background:#030717ce;border-radius:4px;padding:1px 6px}
+        .calm-flight #screen-title .flight-emblem,.calm-flight #screen-title .rose-glass,.calm-flight #boss-announcement.announce-in{animation:none}
+        @media(max-width:370px){#graphics-panel fieldset span{font-size:11px}#graphics-panel header svg{width:31px}#graphics-panel output{font-size:10px}}
         #forge-open{font-size:10px;color:#e1c591}
         #forge-open.charged{color:#ffe1a0;border-color:#edb259;box-shadow:inset 0 0 14px #d4912540}
         #forge-panel{margin:auto;width:min(94vw,510px);max-height:85dvh;overflow:auto;background:linear-gradient(150deg,#191b35,#080d1b 60%);color:#ececf7;border:1px solid #b18a51;border-radius:16px;box-shadow:0 22px 80px #0009}
@@ -383,6 +426,7 @@
         }
         #manual-fire.firing { transform: scale(0.93); filter: brightness(1.3); }
         #canvas-stage.manual-controls-active #toast-box { bottom: 2.65rem; }
+        #canvas-stage.revealing-boss :is(#sector-rule,#manual-flight-hint) {visibility:hidden}
         #override-unlock-card { animation: overrideReveal 520ms cubic-bezier(.2,.8,.2,1) both; }
         @keyframes overrideReveal {
             from { opacity: 0; transform: translateY(14px) scale(0.96); }
@@ -685,6 +729,10 @@
         @keyframes bossNotice {from{opacity:0}}
         #boss-attack,#boss-defense,#intel-boss,#hangar-title {white-space:normal;overflow-wrap:anywhere;min-width:0}
         #boss-attack {text-align:right}
+        #canvas-stage.revealing-boss #toast-box {top:5px;bottom:auto;padding:4px 8px;font-size:10px}
+        @media (max-width:600px){
+            .war-run #canvas-stage.revealing-boss #toast-box {left:5px;translate:none;max-width:calc(100% - 90px)}
+        }
         #toast-box {max-width:calc(100% - 24px);width:max-content;white-space:normal;text-align:center;overflow-wrap:anywhere;border-radius:12px}
         .mode-pick {display:flex;align-items:center;justify-content:space-between;width:100%;max-width:360px;color:#efcf92;font:11px Georgia,serif;letter-spacing:.1em;margin:0 0 10px}
         #run-mode {background:#12152a;border:1px solid #816841;border-radius:4px;padding:6px 9px;color:#ffe8af;font:13px Georgia,serif;cursor:pointer}
@@ -1041,6 +1089,7 @@
         <!-- Main Playable Canvas Container -->
         <main id="canvas-stage">
             <canvas id="game-canvas"></canvas>
+            <span id="graphics-meter" hidden></span>
             <div id="sector-rule" hidden></div>
 
             <!-- Boss Telemetry Banner (Visible during Boss Fights) -->
@@ -1162,7 +1211,10 @@
                     <button id="btn-rand-seed" type="button" aria-label="Randomize ladder seed">RANDOM</button>
                 </div>
                 <button id="btn-start" type="button">✦ &nbsp; ENTER HANGAR &nbsp; ✦</button>
-                <button data-hall type="button">♛ Global Scores</button>
+                <div class="flight-tools">
+                    <button data-hall type="button">♛ Global Scores</button>
+                    <button type="button" data-graphics>Graphics</button>
+                </div>
                 <div data-play-count hidden style="color:#e3c997;font:600 11px/1.5 monospace;letter-spacing:.12em;text-transform:uppercase"></div>
                 <p class="launch-tip"><span id="supply-tip">Tap capsules for shields, buffs and Scrap.</span><br><span id="mode-tip">Fly it yourself or use autopilot. Clear round 20 for Evolve.</span></p>
             </section>
@@ -1176,6 +1228,12 @@
                         <p id="hangar-subtitle" class="text-[10px] text-slate-400">Customize Ship &amp; Weapons Between Rounds</p>
                     </div>
                     <div class="flex items-center gap-2">
+                        <button data-graphics type="button" aria-label="Graphics" title="Graphics">
+                            <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true">
+                                <path d="M1 5H5M9 5H19M1 10H11M15 10H19M1 15H5M9 15H19"/>
+                                <circle cx="7" cy="5" r="2"/><circle cx="13" cy="10" r="2"/><circle cx="7" cy="15" r="2"/>
+                            </svg>
+                        </button>
                         <div class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/40 text-right">
                             <div class="text-[8px] uppercase tracking-wider text-amber-200/80">Solar Scrap</div>
                             <div id="hangar-scrap" class="font-display text-xs font-extrabold text-amber-300">60</div>
@@ -1321,6 +1379,7 @@
                     <button id="btn-resume" type="button" class="arcade-btn-primary py-3 rounded-xl font-display text-sm font-extrabold text-slate-950">
                         RESUME SORTIE
                     </button>
+                    <button data-graphics type="button" class="arcade-btn py-2.5 rounded-xl font-display text-xs font-bold text-slate-200">GRAPHICS</button>
                     <button id="btn-restart-pause" type="button" class="arcade-btn py-2.5 rounded-xl font-display text-xs font-bold text-slate-200">
                         RESTART SEED
                     </button>
@@ -1403,6 +1462,8 @@
     </dialog>
     <script defer src="engine/destruction.js"></script>
     <script defer src="engine/ordnance.js"></script>
+    <script defer src="engine/graphics.js"></script>
+    <script defer src="engine/entrances.js"></script>
     <script defer src="engine/escorts.js"></script>
     <script defer src="engine/squadron.js"></script>
     <dialog id="galactic-map" aria-label="Galactic War"><div id="stellar-root"></div></dialog>
@@ -1527,6 +1588,41 @@
         </footer>
     </div>
 
+    <dialog id="graphics-panel" aria-labelledby="graphics-title">
+        <header>
+            <svg aria-hidden="true" viewBox="0 0 64 64" width="48" height="48" stroke="#d6b574" fill="none">
+                <circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="17" stroke-dasharray="1 4"/>
+                <path d="M32 2 37 26 60 32 37 38 32 62 27 38 4 32 27 26Z" fill="#1c2339"/>
+                <path d="M32 20 37 32 32 44 27 32Z" fill="#ffe4a5"/>
+            </svg>
+            <div><small>FALLING ICARUS</small><h2 id="graphics-title">Graphics</h2></div>
+            <output data-current></output>
+        </header>
+        <fieldset>
+            <legend>Render quality</legend>
+            <div>
+                <label><input type="radio" name="quality" value="auto"><span>Auto</span></label>
+                <label><input type="radio" name="quality" value="high"><span>High</span></label>
+                <label><input type="radio" name="quality" value="balanced"><span>Balanced</span></label>
+                <label><input type="radio" name="quality" value="low"><span>Low</span></label>
+            </div>
+            <p data-description aria-live="polite"></p>
+        </fieldset>
+        <label>Frame limit
+            <select name="rate"><option value="30">30 FPS</option><option value="60">60 FPS</option><option value="0">Display rate</option></select>
+        </label>
+        <label>Motion
+            <select name="motion"><option value="system">Follow device</option><option value="full">Full</option><option value="reduced">Reduced</option></select>
+        </label>
+        <p data-quiet hidden>Reduced motion keeps boss introductions brief and disables camera shake.</p>
+        <label>Cinematic boss entrances<input type="checkbox" name="entrances"></label>
+        <label>Camera shake<input type="checkbox" name="shake"></label>
+        <label>Show FPS in flight<input type="checkbox" name="meter"></label>
+        <footer>
+            <button type="button" data-reset>Restore defaults</button>
+            <button type="button" data-done autofocus>Done</button>
+        </footer>
+    </dialog>
     <dialog id="reliquary" aria-labelledby="relic-title">
         <header><h2 id="relic-title">RELIQUARY</h2><button type="button">Close</button></header>
         <section></section>
@@ -4403,6 +4499,7 @@
                 if(left<=17&&!this.next){
                     const i=this.sceneIndex||0;
                     this.next=new SpaceScene();
+                    this.next.reduced=g.sky.reduced;
                     this.next.prepare(g.ladder.seedStr+'|war',i+1,WAR_SKIES[i%WAR_SKIES.length]);
                     this.blend=0;
                 }
@@ -4415,11 +4512,12 @@
                     this.sceneIndex=(this.sceneIndex||0)+1;
                 }
             }
-            overlay(ctx){
+            overlay(ctx,scale=this.g.dpr){
                 if(!this.next||!this.blend)return;
                 const g=this.g,b=this.buffer??=document.createElement('canvas');
-                if(b.width!==g.canvas.width||b.height!==g.canvas.height){b.width=g.canvas.width;b.height=g.canvas.height;}
-                const c=b.getContext('2d');c.setTransform(g.dpr,0,0,g.dpr,0,0);
+                const w=Math.ceil(g.width*scale),h=Math.ceil(g.height*scale);
+                if(b.width!==w||b.height!==h){b.width=w;b.height=h;}
+                const c=b.getContext('2d');c.setTransform(scale,0,0,scale,0,0);
                 this.next.draw(c,g.width,g.height,g.stars,g.warpMult);
                 ctx.save();ctx.globalAlpha=this.blend*this.blend*(3-2*this.blend);
                 ctx.drawImage(b,0,0,g.width,g.height);ctx.restore();
@@ -4743,9 +4841,7 @@
                 this.fxRng = mulberry32(hashSeed('ICARUS-VISUALS'));
                 this.maxEnemyBullets = 300;
                 this.maxParticles = 520;
-                this.frameCounter = 0;
-                this.fps = 60;
-                this.fpsTimer = 0;
+                this.fps = 0;
                 this.hudTimer = 0;
                 this.bossHudTimer = 0;
 
@@ -5240,6 +5336,7 @@
 
                 // Keyboard equivalents keep every override fully playable on desktop.
                 window.addEventListener('keydown', (e) => {
+                    if(this.graphics?.panel.open||e.target?.hasAttribute?.('data-graphics'))return;
                     if(this.squadron?.modal?.open||this.rig?.dialog?.open||this.fleet?.panel?.open||this.galaxy?.dialog.open||this.forge?.panel.open||this.hall.panel.open||e.target?.hasAttribute?.('data-hall'))return;
                     if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.matches?.('input,textarea,select')){
                         this.forge?.open();return;
@@ -5322,11 +5419,8 @@
                 const rect = this.stage.getBoundingClientRect();
                 this.width = Math.max(280, rect.width || viewW || 360);
                 this.height = Math.max(360, rect.height || Math.max(0, viewH - 150));
-                this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-                this.canvas.width = Math.floor(this.width * this.dpr);
-                this.canvas.height = Math.floor(this.height * this.dpr);
-                this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+                this.sizeSurface();
+                if(this.graphics?.panel.open)this.graphics.sync();
 
                 if (this.player) {
                     if (this.getControlMode(true).manualSteering) {
@@ -5337,6 +5431,15 @@
                         this.player.x = Math.max(24, Math.min(this.width - 24, this.player.x));
                     }
                 }
+            }
+
+            // A quality change can resize the backing store without moving the pilot.
+            sizeSurface(limit=this.graphics?.tier.pixels??2) {
+                this.dpr=Math.min(window.devicePixelRatio||1,limit);
+                const w=Math.floor(this.width*this.dpr),h=Math.floor(this.height*this.dpr);
+                if(this.canvas.width!==w)this.canvas.width=w;
+                if(this.canvas.height!==h)this.canvas.height=h;
+                this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
             }
 
             initStars() {
@@ -6547,7 +6650,7 @@
                 this.updateBossHUD();
                 this.announceBoss('ASCENDANCY • '+(stage+1)+'/3',group.name.toUpperCase(),
                     finale?'BREAK BOTH GUARDIANS • EXPOSE THE MOTHERSHIP':'TWIN MEGA BOSSES • FIGURE-EIGHT ESCORTS',defs[0].accent);
-                this.showToast(defs.map(s=>s.name).join(' • '));
+                if(!this.entrances?.enabled)this.showToast(defs.map(s=>s.name).join(' • '));
             }
 
             damageCapital(ship,raw,tag,cryo) {
@@ -7095,10 +7198,11 @@
                 ctx.restore();
             }
 
-            drawCapitalGroup(ctx,b) {
+            drawCapitalGroup(ctx,b,deploy=1) {
                 for(const ship of b.hardpoints){
                     if(ship.dead)continue;
-                    this.drawBoss(ctx,ship);
+                    this.drawBoss(ctx,ship,deploy);
+                    if(deploy<.94)continue;
                     const {x,y,radius:r}=ship;
                     ctx.save();
                     if(ship.warning>0){
@@ -7293,7 +7397,7 @@
                     mega ? `${archetype.phases[0].defense} • ${hardpointCount} CHAIN HANGARS` : 'BREAK HANGARS • STOP DARK DIVERS',
                     archetype.color
                 );
-                this.showToast(`${mega ? 'MEGA BOSS' : 'BOSS'} APPROACHING: ${archetype.name}`);
+                if(!this.entrances?.enabled)this.showToast(`${mega ? 'MEGA BOSS' : 'BOSS'} APPROACHING: ${archetype.name}`);
             }
 
             updateBossHUD() {
@@ -7350,6 +7454,11 @@
                 this.dom.announceTitle.textContent = title;
                 this.dom.announceSubtitle.textContent = subtitle;
                 this.dom.announceKicker.style.color = color;
+                if(this.boss?.entering&&this.entrances?.start(this.boss,kicker,title,subtitle)){
+                    this.dom.announcement.classList.add('hidden');
+                    this.announcementTimer=0;
+                    return;
+                }
                 this.dom.announcement.classList.toggle('breach-title',!!(this.boss?.entering&&this.director?.encounter?.boss===this.boss));
                 this.dom.announcement.classList.remove('hidden', 'announce-in');
                 // Restart the CSS animation even when two protocols occur close together.
@@ -9507,6 +9616,7 @@
                 const b = this.boss;
                 if (!b) return;
 
+                if(b.entering)this.entrances?.tick(b);
                 if(b.group){this.updateAscendancy(b,dt);return;}
                 if(b.genes)b.orbitTime+=dt;
                 if (b.hitFlash > 0) b.hitFlash -= dt;
@@ -10250,13 +10360,6 @@
                 if(this.forge?.panel.open)return;
                 const rawDt = dt;
                 this.elapsed += dt;
-                this.frameCounter++;
-                this.fpsTimer += rawDt;
-                if (this.fpsTimer >= 1) {
-                    this.fps = Math.round(this.frameCounter / this.fpsTimer);
-                    this.frameCounter = 0;
-                    this.fpsTimer = 0;
-                }
                 if (this.hitStop > 0) {
                     this.hitStop -= rawDt;
                     dt *= 0.12;
@@ -10267,7 +10370,7 @@
                     this.announcementTimer -= rawDt;
                     if (this.announcementTimer <= 0) this.dom.announcement.classList.add('hidden');
                 }
-                if (this.bossNoticeTimer > 0 && this.state !== 'paused') {
+                if (this.bossNoticeTimer > 0 && this.state !== 'paused' && !this.entrances?.veiled) {
                     this.bossNoticeTimer -= rawDt;
                     if (this.bossNoticeTimer <= 0) this.dom.bossNotice.classList.add('hidden');
                 }
@@ -10445,12 +10548,14 @@
                 const ctx = this.ctx;
                 ctx.clearRect(0, 0, this.width, this.height);
 
-                if(this.sky.theme!==undefined)this.sky.draw(ctx,this.width,this.height,this.stars,this.warpMult);
-                else {ctx.fillStyle='#030615';ctx.fillRect(0,0,this.width,this.height);}
-
-                this.war?.overlay(ctx);
+                if(this.graphics)this.graphics.backdrop(ctx);
+                else if(this.sky.theme!==undefined){
+                    this.sky.draw(ctx,this.width,this.height,this.stars,this.warpMult);
+                    this.war?.overlay(ctx);
+                }else {ctx.fillStyle='#030615';ctx.fillRect(0,0,this.width,this.height);}
                 this.lighting?.begin();
                 this.director?.backdrop(ctx);
+                this.entrances?.prepare(ctx);
                 if(this.playerDeath){this.drawPlayerDeath(ctx);return;}
                 if(this.state==='gameover'){ctx.fillStyle='#01030a';ctx.fillRect(0,0,this.width,this.height);return;}
 
@@ -10498,7 +10603,7 @@
                 // Camera impulse is applied to the world only; DOM telemetry remains stable.
                 ctx.save();
                 if (this.shake > 0.05) {
-                    const amount = this.sky.reduced?0:Math.min(this.bossDeath?7:12, this.shake);
+                    const amount = this.sky.reduced||this.graphics?.options.shake===false?0:Math.min(this.bossDeath?7:12, this.shake);
                     this.shakeX = (this.fxRng() - 0.5) * amount * 2;
                     this.shakeY = (this.fxRng() - 0.5) * amount * 1.5;
                     ctx.translate(this.shakeX, this.shakeY);
@@ -10529,7 +10634,7 @@
                 this.rig?.wake(ctx,this.wingTrails,this.player.livery.trail,this.getShipLook(this.player).trail);
 
                 // Predictive Lock-On Telemetry
-                if (this.state === 'playing' && this.player.predictedAim) {
+                if (this.state === 'playing' && this.player.predictedAim && !this.entrances?.active) {
                     const aim = this.player.predictedAim;
                     ctx.save();
                     ctx.strokeStyle = 'rgba(34, 211, 238, 0.24)';
@@ -10614,7 +10719,7 @@
                     }
                 }
 
-                if (this.boss && !this.boss.deathHidden) {
+                if (this.boss && !this.boss.deathHidden && !this.entrances?.draw(ctx,this.boss)) {
                     if(this.boss.group)this.drawCapitalGroup(ctx,this.boss);
                     else if(!this.director?.encounter?.drawEntrance(ctx,this.boss))this.drawBoss(ctx, this.boss);
                 }
@@ -12301,9 +12406,17 @@
                 dst.restore();
             }
 
-            drawBoss(ctx, b) {
+            // Deploy only the artwork. Physical hangar and subsystem locations
+            // are already maintained by the combat simulation during approach.
+            drawBoss(ctx, b, deploy=1) {
                 ctx.save();
-                this.drawTethers(ctx,b);
+                if(deploy>=1)this.drawTethers(ctx,b);
+                else if(deploy>0){
+                    ctx.save();
+                    this.foldBays(ctx,b,deploy);
+                    this.drawTethers(ctx,b);
+                    ctx.restore();
+                }
                 ctx.translate(b.x, b.y);
                 if (this.bossDeath && this.boss === b) {
                     const death = this.bossDeath;
@@ -12320,7 +12433,7 @@
                 const bossScale = (b.visualScale || 1) * pulse;
                 ctx.scale(bossScale, bossScale);
 
-                if(!this.bossDeath)window.IcarusFactions?.mark(ctx,window.IcarusFactions.byId(id),b.radius/(b.visualScale||1),true);
+                if(!this.bossDeath&&deploy>.8)window.IcarusFactions?.mark(ctx,window.IcarusFactions.byId(id),b.radius/(b.visualScale||1),true);
                 // Phase rings communicate escalating power before the attack even begins.
                 if (phase >= 2 && !this.bossDeath) {
                     ctx.save();
@@ -12402,7 +12515,7 @@
                     ctx.restore();
                 }
 
-                if(!this.bossDeath)this.command?.draw(ctx,b,detailed);
+                if(!this.bossDeath&&deploy>.8)this.command?.draw(ctx,b,detailed);
                 if (!detailed && (phase >= 3 || this.bossDeath)) {
                     ctx.strokeStyle = 'rgba(255,255,255,0.68)';
                     ctx.lineWidth = 1.1;
@@ -12417,8 +12530,17 @@
                 }
                 ctx.restore();
 
+                if(deploy<=0)return;
+                if(deploy<1){ctx.save();this.foldBays(ctx,b,deploy)}
                 this.systems?.draw(ctx,b);
                 for(const h of b.hardpoints)if(!h.dead)this.drawBay(ctx,b,h);
+                if(deploy<1)ctx.restore();
+            }
+
+            foldBays(ctx,b,deploy){
+                ctx.translate(b.x,b.y);
+                ctx.scale(deploy,deploy);
+                ctx.translate(-b.x,-b.y);
             }
 
             // ========================================================================
@@ -12439,9 +12561,13 @@
                             accumulator -= step;
                             steps++;
                         }
-                        this.render();
-                        if(this.terrain)this.terrain.badge.hidden=this.state!=='playing';
-                        this.logbook?.capture();
+                        if(!this.graphics||this.graphics.due(now)){
+                            const start=performance.now();
+                            this.render();
+                            if(this.terrain)this.terrain.badge.hidden=this.state!=='playing';
+                            this.logbook?.capture();
+                            this.graphics?.sample(now,performance.now()-start);
+                        }
                         this.sky.bake();
                         this.war?.next?.bake();
                         window.__GAME_READY__ = true;
@@ -12587,6 +12713,8 @@
             registerSets(window.icarusCatalog);
             document.querySelector('[data-tab="foundry"]').hidden=!FOUNDRY.length;
             const game = new FallingIcarusGame();
+            if(window.IcarusGraphics)game.graphics=new window.IcarusGraphics(game);
+            if(window.IcarusEntrances)game.entrances=new window.IcarusEntrances(game);
             if(window.IcarusForge)game.forge=new window.IcarusForge(game,{...PRIMARY_WEAPONS,...SECONDARY_WEAPONS});
             if(window.IcarusSquadron){
                 let store;

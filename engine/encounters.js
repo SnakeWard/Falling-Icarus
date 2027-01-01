@@ -265,10 +265,11 @@ class Procession extends Encounter {
     }
     // During invulnerable insertion the real flagship rises from behind the
     // window. It rejoins world space before the first active combat frame.
-    drawEntrance(c,b){
+    drawEntrance(c,b,cinema){
         if(!b.entering||b!==this.boss||!this.ready)return false;
         const p=this.entry,pose=this.pose(),u=smooth(.63,1,p);
-        if(p>.1){
+        if(cinema)cinema.drawShip(c,b,pose);
+        else if(p>.1){
             const scale=this.sky.reduced?1:mix(.34,1,smooth(.13,.87,p));
             c.save();c.globalAlpha*=smooth(.1,.37,p);
             c.translate(mix(pose.x,b.x,u),mix(pose.y,b.targetY,u));
@@ -309,9 +310,10 @@ class Celestial extends Encounter {
         this.paint(c,this.focus(),power,this.entry);
         c.restore();
     }
-    drawEntrance(c,b){
+    drawEntrance(c,b,cinema){
         if(!b.entering||b!==this.boss)return false;
         const p=this.entry,anchor=this.focus(),u=smooth(.38,.96,p);
+        if(cinema){cinema.drawShip(c,b,anchor);return true}
         if(p<.08)return true;
         const scale=this.sky.reduced?1:mix(.14,1,smooth(.08,.82,p));
         c.save();

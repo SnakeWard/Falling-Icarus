@@ -92,7 +92,10 @@ class BattlefieldLighting {
         this.last=t;
         if(dt>0&&dt<.15)this.average+=(dt-this.average)*.06;
         this.reduced=g.sky.reduced;
-        this.lean=this.reduced||this.average>.021||g.enemies.length>16;
+        this.lean=this.reduced||(g.graphics
+            ? g.graphics.level==='low'||(g.graphics.level==='balanced'&&g.enemies.length>8)||
+                (g.graphics.options.quality==='auto'&&g.enemies.length>16)
+            : this.average>.021||g.enemies.length>16);
         this.sources.length=0;
         const blend=g.war?.next?clamp(g.war.blend||0):0;
         const mix=blend*blend*(3-2*blend);
