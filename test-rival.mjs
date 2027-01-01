@@ -7,6 +7,34 @@ const panel={...view(),querySelector:view,querySelectorAll:()=>[]};
 const window={},document={getElementById:()=>panel};
 runInNewContext(readFileSync(new URL('./engine/rival.js',import.meta.url),'utf8'),{window,document});
 
+// A streamed MP3 can report a finite duration but rewind to zero on every
+// seek. Simulate a late start and a short stall with the real sound engine.
+const gameScript=readFileSync(new URL('./falling-icarus.html',import.meta.url),'utf8')
+    .split('<script>')[1].split('</script>')[0];
+const SoundEngine=runInNewContext(gameScript+';SoundEngine',{window:{}});
+for(const duration of [108.84,119.472]){
+    let position=0;
+    const track={
+        duration,playbackRate:duration/110,readyState:4,paused:false,ended:false,
+        get currentTime(){return position},
+        set currentTime(value){assert.fail('Unexpected seek to '+value+' on a streaming duel track')}
+    };
+    const sound=Object.assign(Object.create(SoundEngine.prototype),{
+        musicTracks:{duel:track},musicKind:'duel',musicActive:true,duelLength:110
+    });
+    const speed=track.playbackRate;
+    for(let clock=4;clock<110;clock++){
+        const stalled=clock===26;
+        track.readyState=stalled?2:4;
+        const prior=track.playbackRate;
+        sound.syncDuel(clock);
+        assert.ok(track.playbackRate>=speed*.95&&track.playbackRate<=speed*1.05);
+        if(stalled)assert.equal(track.playbackRate,prior);
+        else position+=track.playbackRate;
+    }
+    assert.ok(Math.abs(duration-position)<.16,'Drift should settle before the end of the music');
+}
+
 const cleared=[],incoming=[],explosions=[],music=[];
 const p={x:240,y:550,primary:{level:2},secondary:{level:1},orbs:[{weaponId:'swarm'}],computed:{speedMult:1}};
 const mode={manualSteering:true,manualFiring:true};

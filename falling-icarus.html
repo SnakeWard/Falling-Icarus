@@ -2689,14 +2689,18 @@
 
             syncDuel(clock){
                 const t=this.musicTracks.duel;
-                if(this.musicKind!=='duel'||!this.musicActive||t.readyState<1||!Number.isFinite(t.duration))return;
-                // A late download or a suspended tab must not move the encounter.
-                const expected=t.duration*clock/this.duelLength;
-                if(!t.paused&&clock>.1){
-                    const tolerance=this.duelSynced?.4:.085;
-                    if(Math.abs(t.currentTime-expected)>tolerance)t.currentTime=expected;
-                    this.duelSynced=true;
-                }
+                if(this.musicKind!=='duel'||!this.musicActive||t.paused||t.ended||t.readyState<3||
+                    !Number.isFinite(t.duration)||t.duration<=0)return;
+                // A server can stream the MP3 without supporting seeks. Assigning
+                // currentTime on those streams can rewind to zero on every check.
+                // Spread any drift over the remaining music, with pitch preserved.
+                const left=this.duelLength-clock;
+                if(left<5)return;
+                const audioLeft=t.duration-t.currentTime;
+                if(Math.abs(audioLeft-left*t.playbackRate)<.15)return;
+                const base=t.duration/this.duelLength;
+                const rate=Math.max(base*.95,Math.min(base*1.05,audioLeft/left));
+                if(Math.abs(t.playbackRate-rate)>.0005)t.playbackRate=rate;
             }
 
             playDeathCue(){
@@ -2733,7 +2737,6 @@
                 if (!Object.prototype.hasOwnProperty.call(this.musicTracks, kind)) return;
                 const changed = this.musicKind !== kind;
                 if(changed&&this.musicKind==='duel')this.musicTracks.duel.pause();
-                if(kind==='duel'&&(changed||restart))this.duelSynced=false;
                 this.musicKind = kind;
                 this.pendingRestart = restart || (changed && kind !== 'level');
                 this.playToken = (this.playToken || 0) + 1;
@@ -2784,7 +2787,7 @@
                     this.setSynthBed(false);
                     for(const track of tracks)if(track!==target || !active)track.pause();
                     if(!active)return;
-                    if(restart)target.currentTime=0;
+                    if(restart&&target.currentTime>0)target.currentTime=0;
                     if(restart||(!target.ended&&target.paused))target.play().catch(()=>{});
                     return;
                 }
