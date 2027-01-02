@@ -27,6 +27,7 @@ const timeLeft=(v,dt)=>v<=dt+1e-8?0:v-dt;
 class Rival {
     constructor(g){
         this.g=g;
+        this.frames=window.IcarusAce?new window.IcarusAce(variants):null;
         this.panel=document.getElementById('ace-flight');
         this.buttons=[...this.panel.querySelectorAll('[data-flight]')];
         this.panel.querySelector('.ace-kit').onclick=()=>document.getElementById('war-toggle').click();
@@ -96,6 +97,8 @@ class Rival {
         this.deadline=this.fall?100:104;
         this.burnAt=1.28;this.pressure=0;this.stripped=false;
         this.audioCheck=0;
+        this.firedAt=-1;this.broadside=false;
+        this.art=null;this.artKey=null;
         this.bands=0;this.immune=0;this.clock=0;this.lap=0;this.flash=0;
         this.boost=this.charge=this.sHold=this.evade=this.human=0;
         this.roll=this.pitch=this.lift=this.yaw=0;
@@ -367,6 +370,7 @@ class Rival {
     }
     volleyAt(x,y,fan=false){
         const g=this.g,e=this.ship,aim=Math.atan2(y-e.y,x-e.x);
+        this.firedAt=this.clock;this.broadside=fan&&!this.stripped;
         const speed=(this.veteran?360:308)*Math.sqrt(this.pace);
         const power=(this.veteran?8:7)+Math.min(11,this.level*.5+this.visits*.4);
         // Rebuilt wing guns add a second, wider bracket to the last return.
@@ -685,20 +689,24 @@ class Rival {
             if(e.y>g.height+65||e.y<-64)return;
         }
         const [name,hull,wing,color,trim]=this.skin,still=g.sky.reduced;
+        const progress=this.lock?clamp(1-(this.lock.at-this.time)/this.lock.wait):0;
         if(this.lock){
-            const d=this.lock,progress=clamp(1-(d.at-this.time)/d.wait);
+            const d=this.lock;
             c.save();c.strokeStyle=progress>.7?'#ffae7d':'#ff596e';
             c.lineWidth=1+progress;c.globalAlpha=.5+progress*.46;
             c.setLineDash([6,5]);c.beginPath();c.moveTo(e.x,e.y);c.lineTo(d.x,d.y);c.stroke();
             c.setLineDash([]);circle(c,d.x,d.y,12+16*(1-progress));c.restore();
         }
-        // Cache a detailed hull for the phase echoes. The material and
-        // silhouette change on every return, while the pilot's crest stays.
-        const art=g.airframes;
-        const ready=!!(art?.plates.has(hull)&&art.plates.has(wing));
-        if(this.artKey!==name+ready){
-            this.artKey=name+ready;
-            this.art=craft(ready?art:null,this.skin);
+        // Echoes and wreckage use the same silhouette as the live fighter.
+        const model=this.frames?.models.get(name.toLowerCase());
+        if(model)this.art=model.plate;
+        else{
+            const art=g.airframes;
+            const ready=!!(art?.plates.has(hull)&&art.plates.has(wing));
+            if(this.artKey!==name+ready){
+                this.artKey=name+ready;
+                this.art=craft(ready?art:null,this.skin);
+            }
         }
         if(!departing&&!still&&this.immune>0){
             c.save();c.globalCompositeOperation='lighter';
@@ -715,7 +723,7 @@ class Rival {
             const zoom=1+1.05*Math.sin(Math.PI*clamp((this.time-.43)/.85));
             c.scale(zoom,zoom);
         }
-        if(this.evolution&&!departing){
+        if(!model&&this.evolution&&!departing){
             // The rebuilt engine suspends two broken, counter-rotating halos.
             c.save();c.globalCompositeOperation='lighter';
             for(let j=0;j<2;j++){
@@ -729,16 +737,25 @@ class Rival {
             }
             c.restore();
         }
+        if(departing&&this.lost)c.scale(.52,.79);
+        if(model){
+            this.frames.render(c,model,{
+                time:t,still,bank:still?0:clamp(e.vx/420,-1,1),charge:progress,
+                shot:t-this.firedAt,fan:this.broadside,jammed:this.stripped,
+                shield:!departing&&this.immune>0,bands:this.bands,departing
+            });
+        }else{
+            if(!departing){
+                const length=still?20:(this.immune?62:32)+4*Math.cos(t*41);
+                for(const side of [-1,1])jet(c,side*9,8,4,length,color);
+            }
+            c.drawImage(this.art,-45,-45,90,90);
+        }
         if(departing){
-            if(this.lost)c.scale(.52,.79);
             const sputter=still?.48:.53+.29*Math.sin(t*18)+.17*Math.sin(t*43);
             jet(c,-9,9,4,12+sputter*16,color);
             jet(c,10,4,6,14+sputter*(this.fall?94:40),'#ff6d17');
-        }else{
-            const length=still?20:(this.immune?62:32)+4*Math.cos(t*41);
-            for(const side of [-1,1])jet(c,side*9,8,4,length,color);
         }
-        c.drawImage(this.art,-45,-45,90,90);
         if(departing&&g.destruction){
             const size=this.fall?16+14*ease((t-101.5)/3):13;
             c.drawImage(g.destruction.plumes.hot,11-size,3-size,size*2,size*2);

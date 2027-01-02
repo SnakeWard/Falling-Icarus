@@ -902,7 +902,7 @@
         #fleet-intel h4{margin:15px 0 4px}
         #fleet-intel [data-info="weapon"]{color:#e9d6b9}
         #fleet-intel p{margin:0;color:#c0cede}
-        #fleet-intel [data-fleet-play]{margin-top:18px;border:1px solid #3e4b5f;background:#111c2c;color:#dfe8f3;border-radius:6px;padding:6px 13px;font:600 12px system-ui}
+        #fleet-intel [data-ace-parts],#fleet-intel [data-fleet-play]{margin-top:18px;border:1px solid #3e4b5f;background:#111c2c;color:#dfe8f3;border-radius:6px;padding:6px 13px;font:600 12px system-ui}
         .fleet-dial{position:relative;aspect-ratio:1;isolation:isolate;background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--tint) 20%,transparent),transparent)}
         .fleet-dial::before,.fleet-dial::after{content:"";position:absolute;inset:6%;border-radius:50%;border:1px solid #c29f6657;z-index:-1}
         .fleet-dial::before{inset:4%;border-color:#b1915d30;background:repeating-conic-gradient(#e0b8708a 0 .36deg,transparent .36deg 5deg);mask:radial-gradient(closest-side,transparent 94%,black 94%)}
@@ -930,6 +930,10 @@
             #fleet-intel [data-model]{font-size:13px;gap:4px}
             #fleet-intel [data-model] img{width:24px;height:24px}
         }
+        #fleet-intel.inspecting-ace nav{grid-template-columns:repeat(8,minmax(0,1fr))}
+        #fleet-intel.inspecting-ace [data-model] canvas{width:52px;height:52px}
+        #fleet-intel.inspecting-ace [data-model]{font-size:14px}
+        #fleet-intel.inspecting-ace [data-ace-parts]{border-color:var(--tint)}
         #fleet-intel [hidden]{display:none}
         #fleet-intel [data-categories]:not([hidden]),#fleet-intel [data-phases]:not([hidden]){display:flex;align-items:center;gap:5px}
         #fleet-intel [data-categories] button,#fleet-intel [data-phases] button{border:1px solid #43506a;border-radius:5px;font:600 12px system-ui;background:#101827;color:#c0cede;height:32px;min-width:32px}
@@ -950,6 +954,16 @@
             #fleet-intel.inspecting-boss .fleet-dial{width:min(75%,28dvh)}
             #fleet-intel.inspecting-boss article{padding:2px 16px 10px}
             #fleet-intel.inspecting-boss [data-model]{font-size:clamp(12px,3.5vw,15px);gap:4px}
+        }
+        @media(max-width:660px){
+            #fleet-intel.inspecting-ace nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+            #fleet-intel.inspecting-ace [data-model]{flex-direction:column;font-size:clamp(11px,3.4vw,14px);gap:1px}
+            #fleet-intel.inspecting-ace [data-model] canvas{width:36px;height:36px}
+            #fleet-intel.inspecting-ace [data-ace-parts],#fleet-intel.inspecting-ace [data-fleet-play]{padding:8px;margin-top:10px}
+        }
+        @media(max-width:440px){
+            #fleet-intel header{justify-content:space-between}
+            #fleet-intel h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
         }
         @media(max-width:355px){
             #fleet-intel header::after{display:none}
@@ -1551,6 +1565,7 @@
     <script defer src="engine/ordnance.js"></script>
     <script defer src="engine/graphics.js"></script>
     <script defer src="engine/entrances.js"></script>
+    <script defer src="engine/ace.js"></script>
     <script defer src="engine/rival.js"></script>
     <script defer src="engine/escorts.js"></script>
     <script defer src="engine/squadron.js"></script>
@@ -1591,6 +1606,7 @@
             <div data-categories hidden role="group" aria-label="Enemy class">
                 <button type="button" data-category="ships" disabled>Ships</button>
                 <button type="button" data-category="bosses" disabled>Bosses</button>
+                <button type="button" data-category="aces" disabled>Rival Ace</button>
             </div>
             <button type="button" data-dismiss aria-label="Close enemy intel">×</button>
         </header>
@@ -1611,6 +1627,7 @@
                     <button type="button" data-intel-phase="4">4</button>
                     <button type="button" data-intel-phase="5">5</button>
                 </div>
+                <button type="button" data-ace-parts aria-pressed="false" hidden>Separate modules</button>
                 <button type="button" data-fleet-play>Pause animation</button>
             </article>
         </section>

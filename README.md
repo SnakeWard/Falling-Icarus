@@ -10,7 +10,7 @@ Choose Mortal, Guardian, Archangel or Seraphim. Higher difficulties add enemy ro
 
 On your first flight, choose who steers and who fires: you, the autopilot or a mix. Flying manually raises the score multiplier. Change it before any round in the hangar's CTRL tab.
 
-Open **Enemy intel** in the hangar to inspect all nine enemy ships and nine bosses. Choose **Bosses** and select a phase to see the armor open, locate the reactor and review each flagship’s weapons and weaknesses. Watch their firing cues and learn which shots you can intercept. The viewer starts paused if your device prefers reduced motion.
+Open **Enemy intel** in the hangar to inspect the nine enemy ships, nine bosses and all eight of Azrael’s airframes. Choose **Rival Ace** and **Separate modules** to see the hull, wings, guns and engines of each build. Select **Assemble ship** to watch the targeting and firing sequence. Choose **Bosses** and select a phase to see the armor open, locate the reactor and review each flagship’s weapons and weaknesses. Watch their firing cues and learn which shots you can intercept. The viewer starts paused if your device prefers reduced motion.
 
 ## Galactic War
 

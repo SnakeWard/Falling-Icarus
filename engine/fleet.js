@@ -515,11 +515,20 @@ class IcarusFleet{
         };
         const nav=dialog.querySelector('nav');
         this.commanders=this.game.flagships;
+        this.aces=this.game.rival?.frames;
+        this.groups={ships:{specs,models:this.models},bosses:this.commanders,aces:this.aces};
+        this.parts=dialog.querySelector('[data-ace-parts]');
+        this.parts.onclick=()=>{
+            this.separated=!this.separated;
+            this.parts.setAttribute('aria-pressed',this.separated);
+            this.parts.textContent=this.separated?'Assemble ship':'Separate modules';
+            this.animate();
+        };
         this.categories=dialog.querySelector('[data-categories]');
         this.phaseButtons=dialog.querySelector('[data-phases]');
         this.buttons=new Map();
         this.lastChoice={};
-        for(const [id,spec] of Object.entries({...specs,...this.commanders?.specs})){
+        for(const [id,spec] of Object.entries({...specs,...this.commanders?.specs,...this.aces?.specs})){
             const button=document.createElement('button');
             button.type='button';
             button.dataset.model=id;
@@ -530,20 +539,20 @@ class IcarusFleet{
             nav.append(button);
             this.buttons.set(id,button);
         }
-        if(this.commanders){
-            this.commanders.onReady=(id,img)=>this.available(id,img);
-            for(const [id,model] of this.commanders.models)this.available(id,model.img);
-            for(const tab of this.categories.children)tab.onclick=()=>{
-                const group=tab.dataset.category;
-                const models=group==='bosses'?this.commanders.models:this.models;
-                const first=Object.keys(group==='bosses'?this.commanders.specs:specs).find(id=>models.has(id));
-                this.select(this.lastChoice[group]||first);
-            };
-            for(const button of this.phaseButtons.querySelectorAll('button')){
-                button.onclick=()=>this.setPhase(Number(button.dataset.intelPhase));
-            }
+        for(const source of [this.commanders,this.aces]){
+            if(!source)continue;
+            source.onReady=(id,img)=>this.available(id,img);
+            for(const [id,model] of source.models)this.available(id,model.icon||model.img);
         }
-        this.screen=dialog.querySelector('canvas').getContext('2d');
+        for(const tab of this.categories.children)tab.onclick=()=>{
+            const group=tab.dataset.category,source=this.groups[group];
+            const first=Object.keys(source.specs).find(id=>source.models.has(id));
+            this.select(this.lastChoice[group]||first);
+        };
+        for(const button of this.phaseButtons.querySelectorAll('button')){
+            button.onclick=()=>this.setPhase(Number(button.dataset.intelPhase));
+        }
+        this.screen=dialog.querySelector('.fleet-dial canvas').getContext('2d');
         this.play=dialog.querySelector('[data-fleet-play]');
         this.play.onclick=()=>{
             this.paused=!this.paused;
@@ -555,30 +564,37 @@ class IcarusFleet{
             this.detail=null;
         });
     }
+    groupFor(id){
+        return specs[id]?'ships':this.aces?.specs[id]?'aces':'bosses';
+    }
     available(id,img){
         if(!this.panel)return;
         const button=this.buttons.get(id);
         img.alt='';
         button.prepend(img);
         button.disabled=false;
-        const category=specs[id]?'ships':'bosses';
+        const category=this.groupFor(id);
         this.categories.querySelector('[data-category="'+category+'"]').disabled=false;
-        if(this.commanders?.models.size)this.categories.hidden=false;
+        if(category!=='ships')this.categories.hidden=false;
         this.open.hidden=false;
     }
     select(id){
-        const boss=!specs[id],group=boss?'bosses':'ships';
-        const info=boss?this.commanders.specs[id]:specs[id];
+        const group=this.groupFor(id),boss=group==='bosses',ace=group==='aces';
+        const info=this.groups[group].specs[id];
         // Keep just the selected ship at inspection resolution.
         if(this.selected!==id||!this.detail){
-            this.detail=boss?this.commanders.inspect(id):assemble(id,this.models.get(id).img,true);
+            if(ace)this.detail=this.aces.models.get(id);
+            else this.detail=boss?this.commanders.inspect(id):assemble(id,this.models.get(id).img,true);
         }
         this.selected=id;
         this.lastChoice[group]=id;
         this.panel.classList.toggle('inspecting-boss',boss);
+        this.panel.classList.toggle('inspecting-ace',ace);
+        this.parts.hidden=!ace;
+        this.spread=this.separated?1:0;
         for(const tab of this.categories.children)tab.setAttribute('aria-pressed',tab.dataset.category===group);
         for(const [key,button] of this.buttons){
-            button.hidden=boss===!!specs[key];
+            button.hidden=group!==this.groupFor(key);
             button.setAttribute('aria-pressed',key===id);
         }
         this.panel.style.setProperty('--tint',info.color);
@@ -605,7 +621,8 @@ class IcarusFleet{
         let previous=performance.now();
         const draw=now=>{
             if(!this.panel.open)return;
-            this.clock+=Math.min(.1,(now-previous)/1000);
+            const dt=Math.min(.1,(now-previous)/1000);
+            this.clock+=dt;
             previous=now;
             const cycle=this.clock%3.4,age=cycle-1.9;
             const charge=age<0?clamp(1+age/.65):0;
@@ -618,6 +635,11 @@ class IcarusFleet{
                 const motion=pose(id,turn*.74,speed,1-speed,this.clock);
                 this.render(c,id,art,this.clock,charge,age<0?Infinity:age,false,motion);
                 c.restore();
+            }else if(this.aces?.specs[id]){
+                const target=this.separated?1:0;
+                this.spread=this.paused||this.game.sky.reduced?target:
+                    this.separated?Math.min(1,this.spread+dt*2.5):Math.max(0,this.spread-dt*2.5);
+                this.aces.preview(c,art,this.clock,this.spread**2*(3-2*this.spread));
             }else this.commanders.preview(c,art,id,this.phase,this.clock);
             if(!this.paused)this.frame=requestAnimationFrame(draw);
         };
